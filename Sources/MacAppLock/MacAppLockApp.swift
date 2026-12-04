@@ -51,13 +51,16 @@ struct MenuBarStatusView: View {
 }
 
 struct ContentView: View {
+    @EnvironmentObject private var runtime: AppRuntime
     private let store = UserDefaultsProtectedAppStore()
-    private let passwordService = PasswordService()
 
     @State private var protectedApps: [ProtectedApp] = []
     @State private var hasPassword = false
     @State private var isShowingFileImporter = false
     @State private var isShowingPasswordEditor = false
+    @State private var isShowingSettings = false
+    @State private var isShowingPermissionGuide = false
+    @AppStorage("MacAppLock.permissionGuideShown") private var permissionGuideShown = false
     @State private var errorMessage: String?
 
     var body: some View {
@@ -91,14 +94,32 @@ struct ContentView: View {
                     }
                     .accessibilityLabel(hasPassword ? "修改密码" : "设置密码")
                 }
+                ToolbarItem {
+                    Button {
+                        isShowingSettings = true
+                    } label: {
+                        Label("锁定设置", systemImage: "gearshape")
+                    }
+                    .accessibilityLabel("锁定设置")
+                }
             }
         }
         .frame(minWidth: 480, minHeight: 320)
         .onAppear(perform: loadState)
         .sheet(isPresented: $isShowingPasswordEditor) {
-            PasswordEditorView(service: passwordService) {
+            PasswordEditorView(service: runtime.passwordService) {
                 loadPasswordState()
             }
+        }
+        .sheet(isPresented: $isShowingSettings) {
+            LockSettingsView(settings: runtime.settings) { newSettings in
+                runtime.updateSettings(newSettings)
+            }
+        }
+        .sheet(isPresented: $isShowingPermissionGuide, onDismiss: {
+            permissionGuideShown = true
+        }) {
+            PermissionGuideView()
         }
         .fileImporter(
             isPresented: $isShowingFileImporter,
@@ -168,11 +189,15 @@ struct ContentView: View {
     private func loadState() {
         loadApps()
         loadPasswordState()
+        if !permissionGuideShown,
+           SystemAccessibilityPermissionChecker().status() == .missing {
+            isShowingPermissionGuide = true
+        }
     }
 
     private func loadPasswordState() {
         do {
-            hasPassword = try passwordService.hasPassword()
+            hasPassword = try runtime.passwordService.hasPassword()
         } catch {
             errorMessage = errorDescription(for: error)
         }
@@ -222,5 +247,57 @@ struct ContentView: View {
 
     private func isUserCancellation(_ error: Error) -> Bool {
         (error as? CocoaError)?.code == .userCancelled
+    }
+}
+
+struct LockSettingsView: View {
+    let onSave: (AppLockSettings) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var unlockDuration: UnlockDuration
+    @State private var lockAfterSystemSleep: Bool
+
+    init(settings: AppLockSettings, onSave: @escaping (AppLockSettings) -> Void) {
+        self.onSave = onSave
+        _unlockDuration = State(initialValue: settings.unlockDuration)
+        _lockAfterSystemSleep = State(initialValue: settings.lockAfterSystemSleep)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("锁定设置")
+                .font(.title2)
+                .accessibilityAddTraits(.isHeader)
+
+            Form {
+                Picker("认证有效期", selection: $unlockDuration) {
+                    ForEach(UnlockDuration.allCases) { duration in
+                        Text(duration.title).tag(duration)
+                    }
+                }
+                Toggle("锁屏或睡眠后重新验证", isOn: $lockAfterSystemSleep)
+            }
+
+            Text("认证有效期只影响当前运行中的 App Lock；完全退出受保护应用后，下次启动仍会重新验证。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack {
+                Spacer()
+                Button("取消") {
+                    dismiss()
+                }
+                Button("保存") {
+                    onSave(AppLockSettings(
+                        unlockDuration: unlockDuration,
+                        lockAfterSystemSleep: lockAfterSystemSleep
+                    ))
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 500, height: 260)
     }
 }

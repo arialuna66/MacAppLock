@@ -17,6 +17,16 @@ func protectedAppUsesPathAsIdentifier() {
     #expect(app.path == "/Applications/Notes.app")
 }
 
+@Test("受保护应用会保存 Bundle ID")
+func protectedAppCanStoreBundleIdentifier() {
+    let app = ProtectedApp(
+        path: "/Applications/Notes.app",
+        bundleIdentifier: "com.apple.Notes"
+    )
+
+    #expect(app.bundleIdentifier == "com.apple.Notes")
+}
+
 @Test("列表会去重、删除并持久化应用路径")
 func protectedAppListManagesPaths() throws {
     let suiteName = "MacAppLockTests-\(UUID().uuidString)"
@@ -88,6 +98,99 @@ func launchEvaluatorRejectsEmptyPath() throws {
     #expect(throws: AppLaunchEvaluator.EvaluatorError.emptyPath) {
         try evaluator.decision(for: " ")
     }
+}
+
+@Test("启动判断支持通过 Bundle ID 识别应用")
+func launchEvaluatorRecognizesBundleIdentifier() throws {
+    let root = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("MacAppLockTests-\(UUID().uuidString).app")
+    let contents = root.appendingPathComponent("Contents")
+    try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+
+    let plist: [String: Any] = [
+        "CFBundleIdentifier": "com.example.MovedApp",
+        "CFBundlePackageType": "APPL"
+    ]
+    let data = try PropertyListSerialization.data(
+        fromPropertyList: plist,
+        format: .xml,
+        options: 0
+    )
+    try data.write(to: contents.appendingPathComponent("Info.plist"))
+
+    let evaluator = AppLaunchEvaluator(protectedApps: [
+        ProtectedApp(
+            path: "/Applications/OldLocation.app",
+            bundleIdentifier: "com.example.MovedApp"
+        )
+    ])
+
+    #expect(try evaluator.decision(for: root.path) == .requiresAuthentication)
+}
+
+@Test("锁屏或睡眠通知会清除已解锁状态")
+func protectionCoordinatorLocksOnSystemSleep() {
+    let monitor = FakeLaunchMonitor()
+    let notificationCenter = NotificationCenter()
+    let store = FixedProtectedAppStore(apps: [ProtectedApp(path: "/Applications/Notes.app")])
+    let decisions = LaunchDecisions()
+    let coordinator = AppProtectionCoordinator(
+        monitor: monitor,
+        store: store,
+        notificationCenter: notificationCenter,
+        onDecision: { path, decision in
+            decisions.values.append((path, decision))
+        }
+    )
+
+    coordinator.start()
+    coordinator.allowNextLaunch(path: "/Applications/Notes.app")
+    monitor.emit(path: "/Applications/Notes.app")
+    notificationCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
+    monitor.emit(path: "/Applications/Notes.app")
+    coordinator.stop()
+
+    #expect(decisions.values.count == 2)
+    #expect(decisions.values[0].1 == .allowed)
+    #expect(decisions.values[1].1 == .requiresAuthentication)
+}
+
+@Test("解锁有效期到期后会重新要求认证")
+func protectionCoordinatorExpiresUnlock() {
+    let monitor = FakeLaunchMonitor()
+    let store = FixedProtectedAppStore(apps: [ProtectedApp(path: "/Applications/Notes.app")])
+    let decisions = LaunchDecisions()
+    let coordinator = AppProtectionCoordinator(
+        monitor: monitor,
+        store: store,
+        unlockDuration: 0.01,
+        onDecision: { path, decision in
+            decisions.values.append((path, decision))
+        }
+    )
+
+    coordinator.start()
+    coordinator.allowNextLaunch(path: "/Applications/Notes.app")
+    monitor.emit(path: "/Applications/Notes.app")
+    Thread.sleep(forTimeInterval: 0.02)
+    monitor.emit(path: "/Applications/Notes.app")
+    coordinator.stop()
+
+    #expect(decisions.values.count == 2)
+    #expect(decisions.values[0].1 == .allowed)
+    #expect(decisions.values[1].1 == .requiresAuthentication)
+}
+
+@Test("密码错误等待时间逐步增加")
+func passwordAttemptThrottleBacksOff() {
+    var throttle = PasswordAttemptThrottle()
+
+    #expect(throttle.registerFailure() == 1)
+    #expect(throttle.registerFailure() == 2)
+    #expect(throttle.registerFailure() == 4)
+    #expect(throttle.registerFailure() == 8)
+    #expect(throttle.registerFailure() == 8)
 }
 
 @Test("应用启动监听器会转发应用路径并支持停止")

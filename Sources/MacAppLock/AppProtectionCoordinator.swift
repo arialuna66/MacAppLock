@@ -8,28 +8,36 @@ final class AppProtectionCoordinator: @unchecked Sendable {
     private let onDecision: @Sendable (String, AppLaunchDecision) -> Void
     private let onError: @Sendable (Error) -> Void
     private let unlockedPathsLock = NSLock()
-    private var terminationObserver: NSObjectProtocol?
-    private var unlockedPaths = Set<String>()
+    private var lockAfterSystemSleep: Bool
+    private var observers: [NSObjectProtocol] = []
+    private var systemSleepObservers: [NSObjectProtocol] = []
+    private var unlockDuration: TimeInterval?
+    private var unlockedPaths = [String: Date]()
 
     init(
         monitor: ApplicationLaunchMonitoring,
         store: ProtectedAppStore,
         notificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        unlockDuration: TimeInterval? = nil,
+        lockAfterSystemSleep: Bool = true,
         onDecision: @escaping @Sendable (String, AppLaunchDecision) -> Void,
         onError: @escaping @Sendable (Error) -> Void = { _ in }
     ) {
         self.monitor = monitor
         self.store = store
         self.notificationCenter = notificationCenter
+        self.unlockDuration = unlockDuration
+        self.lockAfterSystemSleep = lockAfterSystemSleep
         self.onDecision = onDecision
         self.onError = onError
     }
 
     func start() {
+        stop()
         monitor.start { [weak self] path in
             self?.handleLaunch(path: path)
         }
-        terminationObserver = notificationCenter.addObserver(
+        let terminationObserver = notificationCenter.addObserver(
             forName: NSWorkspace.didTerminateApplicationNotification,
             object: nil,
             queue: .main
@@ -40,14 +48,23 @@ final class AppProtectionCoordinator: @unchecked Sendable {
             }
             self?.removeUnlockedPath(path)
         }
+        observers.append(terminationObserver)
+
+        guard lockAfterSystemSleep else {
+            return
+        }
+
+        installSystemSleepObservers()
     }
 
     func stop() {
         monitor.stop()
-        if let terminationObserver {
-            notificationCenter.removeObserver(terminationObserver)
-            self.terminationObserver = nil
+        for observer in observers {
+            notificationCenter.removeObserver(observer)
         }
+        observers.removeAll()
+        removeSystemSleepObservers()
+        lockAll()
     }
 
     deinit {
@@ -57,14 +74,46 @@ final class AppProtectionCoordinator: @unchecked Sendable {
     func allowNextLaunch(path: String) {
         let normalizedPath = normalizedPath(path)
         unlockedPathsLock.lock()
-        unlockedPaths.insert(normalizedPath)
+        unlockedPaths[normalizedPath] = Date()
+        unlockedPathsLock.unlock()
+    }
+
+    func updateUnlockDuration(_ duration: TimeInterval?) {
+        unlockedPathsLock.lock()
+        unlockDuration = duration
+        unlockedPathsLock.unlock()
+    }
+
+    func updateLockAfterSystemSleep(_ enabled: Bool) {
+        lockAfterSystemSleep = enabled
+        if enabled {
+            installSystemSleepObservers()
+        } else {
+            removeSystemSleepObservers()
+        }
+    }
+
+    func lockAll() {
+        unlockedPathsLock.lock()
+        unlockedPaths.removeAll()
         unlockedPathsLock.unlock()
     }
 
     private func handleLaunch(path: String) {
         let normalizedPath = normalizedPath(path)
         unlockedPathsLock.lock()
-        let isUnlocked = unlockedPaths.contains(normalizedPath)
+        let now = Date()
+        let isUnlocked: Bool
+        if let unlockedAt = unlockedPaths[normalizedPath] {
+            if let duration = unlockDuration, now.timeIntervalSince(unlockedAt) >= duration {
+                unlockedPaths.removeValue(forKey: normalizedPath)
+                isUnlocked = false
+            } else {
+                isUnlocked = true
+            }
+        } else {
+            isUnlocked = false
+        }
         unlockedPathsLock.unlock()
         if isUnlocked {
             onDecision(path, .allowed)
@@ -85,7 +134,31 @@ final class AppProtectionCoordinator: @unchecked Sendable {
 
     private func removeUnlockedPath(_ path: String) {
         unlockedPathsLock.lock()
-        unlockedPaths.remove(normalizedPath(path))
+        unlockedPaths.removeValue(forKey: normalizedPath(path))
         unlockedPathsLock.unlock()
+    }
+
+    private func installSystemSleepObservers() {
+        guard systemSleepObservers.isEmpty else {
+            return
+        }
+
+        let resetNotifications = [
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.sessionDidResignActiveNotification
+        ]
+        systemSleepObservers = resetNotifications.map { name in
+            notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.lockAll()
+            }
+        }
+    }
+
+    private func removeSystemSleepObservers() {
+        for observer in systemSleepObservers {
+            notificationCenter.removeObserver(observer)
+        }
+        systemSleepObservers.removeAll()
     }
 }

@@ -28,7 +28,8 @@ final class ProtectedAppList {
             return false
         }
 
-        apps.append(ProtectedApp(path: normalizedPath))
+        let bundleIdentifier = Bundle(url: URL(fileURLWithPath: normalizedPath))?.bundleIdentifier
+        apps.append(ProtectedApp(path: normalizedPath, bundleIdentifier: bundleIdentifier))
         try store.save(apps)
         return true
     }

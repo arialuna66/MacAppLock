@@ -10,6 +10,8 @@ struct AuthenticationPromptView: View {
     @State private var password = ""
     @State private var message: String?
     @State private var isAuthenticating = false
+    @State private var retrySecondsRemaining = 0
+    @State private var throttle = PasswordAttemptThrottle()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -51,6 +53,7 @@ struct AuthenticationPromptView: View {
                     verifyPassword()
                 }
                 .keyboardShortcut(.defaultAction)
+                .disabled(retrySecondsRemaining > 0)
             }
         }
         .padding(24)
@@ -80,11 +83,22 @@ struct AuthenticationPromptView: View {
     }
 
     private func verifyPassword() {
+        guard retrySecondsRemaining == 0 else {
+            return
+        }
+
         do {
             if try passwordService.verify(password) {
+                throttle.reset()
                 onAuthenticated()
             } else {
-                message = "密码不正确。"
+                let delay = throttle.registerFailure()
+                retrySecondsRemaining = delay
+                message = "密码不正确，(delay) 秒后可以重试。"
+                DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(delay)) {
+                    retrySecondsRemaining = 0
+                    message = "可以再次尝试。"
+                }
             }
         } catch {
             message = "验证失败，请稍后重试。"

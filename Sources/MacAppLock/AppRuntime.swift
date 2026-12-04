@@ -9,18 +9,24 @@ final class AppRuntime: ObservableObject {
     @Published var isShowingAuthentication = false
     @Published var launchAtLogin: Bool
     @Published var launchAtLoginMessage: String?
+    @Published private(set) var settings: AppLockSettings
+    @Published var settingsMessage: String?
 
     private var coordinator: AppProtectionCoordinator?
+    private let settingsStore = UserDefaultsAppLockSettingsStore()
     private let authenticationWindowController = AuthenticationWindowController()
 
     init() {
         launchAtLogin = LaunchAtLoginService.isEnabled
+        settings = (try? settingsStore.load()) ?? .default
         coordinator = nil
         let monitor = WorkspaceApplicationLaunchMonitor()
         let store = UserDefaultsProtectedAppStore()
         let coordinator = AppProtectionCoordinator(
             monitor: monitor,
             store: store,
+            unlockDuration: settings.unlockDuration.interval,
+            lockAfterSystemSleep: settings.lockAfterSystemSleep,
             onDecision: { [weak self] path, decision in
                 Task { @MainActor in
                     self?.handle(path: path, decision: decision)
@@ -29,6 +35,18 @@ final class AppRuntime: ObservableObject {
         )
         self.coordinator = coordinator
         coordinator.start()
+    }
+
+    func updateSettings(_ newSettings: AppLockSettings) {
+        do {
+            try settingsStore.save(newSettings)
+            settings = newSettings
+            coordinator?.updateUnlockDuration(newSettings.unlockDuration.interval)
+            coordinator?.updateLockAfterSystemSleep(newSettings.lockAfterSystemSleep)
+            settingsMessage = nil
+        } catch {
+            settingsMessage = "无法保存锁定设置。"
+        }
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {

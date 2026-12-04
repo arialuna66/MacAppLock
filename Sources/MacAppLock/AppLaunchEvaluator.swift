@@ -15,14 +15,21 @@ struct AppLaunchEvaluator {
     }
 
     private let protectedPaths: Set<String>
+    private let protectedBundleIdentifiers: Set<String>
 
     init(protectedApps: [ProtectedApp]) {
-        protectedPaths = Set(protectedApps.map(\.path))
+        protectedPaths = Set(protectedApps.map { Self.normalize($0.path) })
+        protectedBundleIdentifiers = Set(protectedApps.compactMap(\.bundleIdentifier))
     }
 
     func decision(for path: String) throws -> AppLaunchDecision {
         let normalizedPath = try normalize(path)
         if protectedPaths.contains(normalizedPath) {
+            return .requiresAuthentication
+        }
+
+        if let bundleIdentifier = Bundle(url: URL(fileURLWithPath: normalizedPath))?.bundleIdentifier,
+           protectedBundleIdentifiers.contains(bundleIdentifier) {
             return .requiresAuthentication
         }
         return .allowed
@@ -34,6 +41,10 @@ struct AppLaunchEvaluator {
             throw EvaluatorError.emptyPath
         }
 
-        return URL(fileURLWithPath: trimmedPath).standardizedFileURL.path
+        return Self.normalize(trimmedPath)
+    }
+
+    private static func normalize(_ path: String) -> String {
+        URL(fileURLWithPath: path).standardizedFileURL.path
     }
 }
