@@ -1,5 +1,7 @@
 # macOS 平台权限和拦截边界
 
+[English version](PLATFORM_LIMITS.en.md)
+
 ## 当前实现能做什么
 
 项目使用 `NSWorkspace.didLaunchApplicationNotification` 监听应用启动，并将应用路径交给 `AppProtectionCoordinator` 判断是否需要认证。该通知包含对应的 `NSRunningApplication`。Apple 文档说明，这个通知表示应用已经启动，而且后台应用或带有 `LSUIElement` 的应用不会发送这条通知。

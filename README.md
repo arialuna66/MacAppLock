@@ -1,5 +1,7 @@
 # Mac App Lock
 
+[English README](README.en.md) · 中文说明
+
 一个使用 SwiftUI 和 Apple 原生框架编写的 macOS App Lock 学习项目。
 
 它允许用户选择需要保护的 `.app`，设置密码，并在检测到受保护应用启动时显示认证窗口。项目同时包含菜单栏后台入口、Touch ID 回退、登录启动开关、单元测试和无需 Xcode 的本地打包脚本。
@@ -104,6 +106,10 @@ codesign --verify --deep --strict dist/MacAppLock.app
 - [图标来源](docs/ICON_SOURCE.md)
 - [GitHub 发布说明](docs/GITHUB_PUBLISHING.md)
 - [变更记录](CHANGELOG.md)
+- [English: Platform limits](docs/PLATFORM_LIMITS.en.md)
+- [English: Run without Xcode](docs/RUN_WITHOUT_XCODE.en.md)
+- [English: Manual test plan](docs/MANUAL_TEST_PLAN.en.md)
+- [English: GitHub publishing](docs/GITHUB_PUBLISHING.en.md)
 
 ## 许可证
 

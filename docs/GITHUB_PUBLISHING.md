@@ -1,5 +1,7 @@
 # GitHub 发布说明
 
+[English version](GITHUB_PUBLISHING.en.md)
+
 ## 当前状态
 
 项目已经具备：

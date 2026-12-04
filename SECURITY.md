@@ -1,5 +1,7 @@
 # Security Policy
 
+[English version](SECURITY.en.md)
+
 ## 当前安全边界
 
 Mac App Lock 是本地学习项目。它使用 Keychain 保存密码哈希，但当前普通 macOS App 不能保证阻止所有第三方应用在显示界面前启动。因此不要把它当作企业级访问控制、家长控制或合规安全产品。

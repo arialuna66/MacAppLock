@@ -1,5 +1,7 @@
 # Mac App Lock 手动验收清单
 
+[English version](MANUAL_TEST_PLAN.en.md)
+
 ## 准备
 
 1. 用 Xcode 打开项目根目录中的 `Package.swift`。

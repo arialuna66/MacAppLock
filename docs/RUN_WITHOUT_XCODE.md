@@ -1,5 +1,7 @@
 # 不打开 Xcode 运行 Mac App Lock
 
+[English version](RUN_WITHOUT_XCODE.en.md)
+
 Xcode 只参与开发和编译。打包完成后，`MacAppLock.app` 可以从 Finder、Spotlight 或“应用程序”目录启动。
 
 ## 创建应用包

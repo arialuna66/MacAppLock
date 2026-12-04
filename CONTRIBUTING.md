@@ -1,5 +1,7 @@
 # Contributing to Mac App Lock
 
+[English version](CONTRIBUTING.en.md)
+
 感谢参与。项目的目标是保持一个容易阅读、容易测试的 macOS SwiftUI MVP。
 
 ## 开始前
