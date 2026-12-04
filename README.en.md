@@ -103,6 +103,7 @@ See the [manual test plan](docs/MANUAL_TEST_PLAN.en.md) before distributing a bu
 - [Run without Xcode](docs/RUN_WITHOUT_XCODE.en.md)
 - [Manual test plan](docs/MANUAL_TEST_PLAN.en.md)
 - [GitHub publishing](docs/GITHUB_PUBLISHING.en.md)
+- Pushing a `v*.*.*` tag automatically builds the app and creates a GitHub Release
 - [Icon source](docs/ICON_SOURCE.md)
 - [Contributing](CONTRIBUTING.en.md)
 - [Security policy](SECURITY.en.md)

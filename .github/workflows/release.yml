@@ -1,0 +1,37 @@
+name: Release macOS app
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and package app
+        run: ./Scripts/package_app.sh
+
+      - name: Create downloadable archive
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            dist/MacAppLock.app \
+            dist/MacAppLock-macOS.zip
+
+      - name: Create GitHub Release and upload archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/MacAppLock-macOS.zip \
+            --verify-tag \
+            --title "Mac App Lock ${GITHUB_REF_NAME}" \
+            --generate-notes

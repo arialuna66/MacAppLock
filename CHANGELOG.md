@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- 添加中英文 GitHub 文档互链。
+- 增加按版本标签自动构建并发布 macOS 安装包的 GitHub Actions 工作流。
+- 将 GitHub Actions runner 固定为受支持的 macOS 15。
+
 ## 0.2.0
 
 - 补充 GitHub 仓库说明、贡献指南和安全策略。

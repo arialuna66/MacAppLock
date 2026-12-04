@@ -9,6 +9,7 @@ The repository includes:
 - MIT License
 - Chinese and English README files
 - macOS GitHub Actions build and test workflow
+- automatic Release creation when a version tag is pushed
 - Issue and Pull Request templates
 
 Build products, Keychain data, credentials, and local signing material are excluded from Git.
@@ -38,3 +39,12 @@ Create a GitHub Release with a version tag such as `v0.2.0` and upload the zip f
 2. Confirm the Actions workflow passes on macOS.
 3. Check repository access and collaborator permissions.
 4. Review the platform limitations before describing the app as a security product.
+
+## Automatic app releases
+
+When you push a tag matching `v*.*.*`, `.github/workflows/release.yml` builds the app on a macOS runner, creates `MacAppLock-macOS.zip`, and creates a GitHub Release using the workflow token.
+
+```bash
+git tag -a v0.2.1 -m "Mac App Lock v0.2.1"
+git push origin v0.2.1
+```

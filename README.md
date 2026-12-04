@@ -105,6 +105,7 @@ codesign --verify --deep --strict dist/MacAppLock.app
 - [无需 Xcode 运行](docs/RUN_WITHOUT_XCODE.md)
 - [图标来源](docs/ICON_SOURCE.md)
 - [GitHub 发布说明](docs/GITHUB_PUBLISHING.md)
+- 推送 `v*.*.*` 标签后，GitHub Actions 会自动构建并创建 Release
 - [变更记录](CHANGELOG.md)
 - [English: Platform limits](docs/PLATFORM_LIMITS.en.md)
 - [English: Run without Xcode](docs/RUN_WITHOUT_XCODE.en.md)
