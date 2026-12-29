@@ -24,6 +24,8 @@ open dist/MacAppLock.app
 
 You can also drag the app into `/Applications` and launch it from Finder. The menu bar item remains available after the main window is closed.
 
+The current build runs as a menu bar utility and does not show a normal Dock application icon. If the main window does not appear on first launch, click the lock icon in the menu bar and choose “Open Mac App Lock.”
+
 ## Launch at login
 
 Enable **Launch at login** inside the app, or manage it in **System Settings → General → Login Items**. The project uses the macOS Service Management API for this setting.

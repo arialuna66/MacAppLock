@@ -160,3 +160,8 @@
   - 交付：认证有效期、锁屏/睡眠后清除解锁状态、Bundle ID 识别、密码错误递增等待、辅助功能权限引导
   - 验证：16 个 Swift 测试通过，覆盖有效期、系统休眠通知、Bundle ID 和退避等待
   - 结果：已完成，`0.2.0` Release App 已生成并通过签名检查
+
+- [x] T031 优化为菜单栏常驻工具并评估系统级内置化
+  - 交付：隐藏 Dock 图标的后台运行模式、系统工具形态说明、Endpoint Security System Extension 架构评估
+  - 验证：检查 `LSUIElement`、菜单栏入口、登录启动 API 和平台限制文档
+  - 结果：已完成。当前版本可作为 `/Applications` 中的菜单栏后台工具运行，系统级执行前拦截仍需 Apple entitlement、签名、公证和用户授权

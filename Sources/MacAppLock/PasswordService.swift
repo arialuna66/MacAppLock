@@ -81,7 +81,7 @@ struct PasswordService {
     private let secretStore: SecretStore
 
     init(secretStore: SecretStore = KeychainSecretStore()) {
-        self.secretStore = secretStore
+        self.secretStore = CachedSecretStore(store: secretStore)
     }
 
     func hasPassword() throws -> Bool {

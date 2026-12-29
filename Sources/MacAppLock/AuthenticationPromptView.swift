@@ -58,7 +58,6 @@ struct AuthenticationPromptView: View {
         }
         .padding(24)
         .frame(width: 420, height: 250)
-        .onAppear(perform: authenticateWithTouchID)
     }
 
     private var appName: String {
@@ -94,7 +93,7 @@ struct AuthenticationPromptView: View {
             } else {
                 let delay = throttle.registerFailure()
                 retrySecondsRemaining = delay
-                message = "密码不正确，(delay) 秒后可以重试。"
+                message = "密码不正确，\(delay) 秒后可以重试。"
                 DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(delay)) {
                     retrySecondsRemaining = 0
                     message = "可以再次尝试。"

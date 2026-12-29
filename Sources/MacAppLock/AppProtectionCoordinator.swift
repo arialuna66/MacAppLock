@@ -13,6 +13,8 @@ final class AppProtectionCoordinator: @unchecked Sendable {
     private var systemSleepObservers: [NSObjectProtocol] = []
     private var unlockDuration: TimeInterval?
     private var unlockedPaths = [String: Date]()
+    private var reentryDeadlines: [String: Date] = [:]
+    private let reentryGraceDuration: TimeInterval
 
     init(
         monitor: ApplicationLaunchMonitoring,
@@ -20,6 +22,7 @@ final class AppProtectionCoordinator: @unchecked Sendable {
         notificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
         unlockDuration: TimeInterval? = nil,
         lockAfterSystemSleep: Bool = true,
+        reentryGraceDuration: TimeInterval = 0,
         onDecision: @escaping @Sendable (String, AppLaunchDecision) -> Void,
         onError: @escaping @Sendable (Error) -> Void = { _ in }
     ) {
@@ -28,6 +31,7 @@ final class AppProtectionCoordinator: @unchecked Sendable {
         self.notificationCenter = notificationCenter
         self.unlockDuration = unlockDuration
         self.lockAfterSystemSleep = lockAfterSystemSleep
+        self.reentryGraceDuration = max(0, reentryGraceDuration)
         self.onDecision = onDecision
         self.onError = onError
     }
@@ -46,7 +50,7 @@ final class AppProtectionCoordinator: @unchecked Sendable {
                   let path = application.bundleURL?.standardizedFileURL.path else {
                 return
             }
-            self?.removeUnlockedPath(path)
+            self?.applicationDidTerminate(path: path)
         }
         observers.append(terminationObserver)
 
@@ -75,6 +79,7 @@ final class AppProtectionCoordinator: @unchecked Sendable {
         let normalizedPath = normalizedPath(path)
         unlockedPathsLock.lock()
         unlockedPaths[normalizedPath] = Date()
+        reentryDeadlines.removeValue(forKey: normalizedPath)
         unlockedPathsLock.unlock()
     }
 
@@ -96,6 +101,7 @@ final class AppProtectionCoordinator: @unchecked Sendable {
     func lockAll() {
         unlockedPathsLock.lock()
         unlockedPaths.removeAll()
+        reentryDeadlines.removeAll()
         unlockedPathsLock.unlock()
     }
 
@@ -104,7 +110,15 @@ final class AppProtectionCoordinator: @unchecked Sendable {
         unlockedPathsLock.lock()
         let now = Date()
         let isUnlocked: Bool
-        if let unlockedAt = unlockedPaths[normalizedPath] {
+        if let deadline = reentryDeadlines.removeValue(forKey: normalizedPath) {
+            if now < deadline {
+                unlockedPaths[normalizedPath] = now
+                isUnlocked = true
+            } else {
+                unlockedPaths.removeValue(forKey: normalizedPath)
+                isUnlocked = false
+            }
+        } else if let unlockedAt = unlockedPaths[normalizedPath] {
             if let duration = unlockDuration, now.timeIntervalSince(unlockedAt) >= duration {
                 unlockedPaths.removeValue(forKey: normalizedPath)
                 isUnlocked = false
@@ -132,10 +146,40 @@ final class AppProtectionCoordinator: @unchecked Sendable {
         URL(fileURLWithPath: path).standardizedFileURL.path
     }
 
-    private func removeUnlockedPath(_ path: String) {
+    // Start a bounded, in-memory grace period without extending an existing one.
+    func applicationDidTerminate(path: String) {
         unlockedPathsLock.lock()
-        unlockedPaths.removeValue(forKey: normalizedPath(path))
-        unlockedPathsLock.unlock()
+        defer { unlockedPathsLock.unlock() }
+        beginReentryGraceLocked(for: normalizedPath(path), now: Date())
+    }
+
+    private func beginReentryGraceForAll() {
+        unlockedPathsLock.lock()
+        defer { unlockedPathsLock.unlock() }
+        let now = Date()
+        for path in Array(unlockedPaths.keys) {
+            beginReentryGraceLocked(for: path, now: now)
+        }
+    }
+
+    private func beginReentryGraceLocked(for path: String, now: Date) {
+        if let deadline = reentryDeadlines[path] {
+            if now >= deadline {
+                reentryDeadlines.removeValue(forKey: path)
+                unlockedPaths.removeValue(forKey: path)
+            }
+            return
+        }
+        guard let unlockedAt = unlockedPaths[path] else { return }
+        if let duration = unlockDuration, now.timeIntervalSince(unlockedAt) >= duration {
+            unlockedPaths.removeValue(forKey: path)
+            return
+        }
+        guard reentryGraceDuration > 0 else {
+            unlockedPaths.removeValue(forKey: path)
+            return
+        }
+        reentryDeadlines[path] = now.addingTimeInterval(reentryGraceDuration)
     }
 
     private func installSystemSleepObservers() {
@@ -150,7 +194,7 @@ final class AppProtectionCoordinator: @unchecked Sendable {
         ]
         systemSleepObservers = resetNotifications.map { name in
             notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.lockAll()
+                self?.beginReentryGraceForAll()
             }
         }
     }

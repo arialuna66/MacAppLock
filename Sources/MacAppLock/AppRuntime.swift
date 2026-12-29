@@ -15,6 +15,7 @@ final class AppRuntime: ObservableObject {
     private var coordinator: AppProtectionCoordinator?
     private let settingsStore = UserDefaultsAppLockSettingsStore()
     private let authenticationWindowController = AuthenticationWindowController()
+    private var authenticationQueue = PendingAuthenticationQueue()
 
     init() {
         launchAtLogin = LaunchAtLoginService.isEnabled
@@ -27,6 +28,7 @@ final class AppRuntime: ObservableObject {
             store: store,
             unlockDuration: settings.unlockDuration.interval,
             lockAfterSystemSleep: settings.lockAfterSystemSleep,
+            reentryGraceDuration: 5 * 60,
             onDecision: { [weak self] path, decision in
                 Task { @MainActor in
                     self?.handle(path: path, decision: decision)
@@ -78,7 +80,15 @@ final class AppRuntime: ObservableObject {
         guard decision == .requiresAuthentication else {
             return
         }
+        terminateRunningApplication(at: path)
+        if pendingPath != nil {
+            authenticationQueue.enqueue(path, current: pendingPath)
+            return
+        }
+        presentAuthentication(for: path)
+    }
 
+    private func presentAuthentication(for path: String) {
         pendingPath = path
         isShowingAuthentication = true
         authenticationWindowController.show(
@@ -87,13 +97,15 @@ final class AppRuntime: ObservableObject {
             onAuthenticated: authenticatePendingApplication,
             onCancel: cancelAuthentication
         )
-        terminateRunningApplication(at: path)
     }
 
     private func finishAuthentication() {
         authenticationWindowController.close()
         pendingPath = nil
         isShowingAuthentication = false
+        if let nextPath = authenticationQueue.dequeue() {
+            presentAuthentication(for: nextPath)
+        }
     }
 
     private func terminateRunningApplication(at path: String) {
@@ -106,5 +118,19 @@ final class AppRuntime: ObservableObject {
         if !terminated {
             application.forceTerminate()
         }
+    }
+}
+
+struct PendingAuthenticationQueue {
+    private var waiting: [String] = []
+
+    mutating func enqueue(_ path: String, current: String?) {
+        guard path != current, !waiting.contains(path) else { return }
+        waiting.append(path)
+    }
+
+    mutating func dequeue() -> String? {
+        guard !waiting.isEmpty else { return nil }
+        return waiting.removeFirst()
     }
 }

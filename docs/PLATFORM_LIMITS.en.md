@@ -15,3 +15,9 @@ Accessibility permission can improve desktop observation and UI interaction, but
 ## Future system-level enforcement
 
 A stronger design would require Endpoint Security and a System Extension with the required Apple entitlement, signing, installation, and manual approval flow. That is a separate product milestone, not an assumption of this MVP.
+
+## Can this become a built-in macOS program?
+
+A regular app cannot become an Apple system component or inherit system-process trust. The current project can be installed in `/Applications`, registered as a login item through `SMAppService.mainApp`, and run as a menu bar utility through `LSUIElement`. This provides a system-tool-like installation experience.
+
+Stronger pre-execution enforcement requires a main app plus an Endpoint Security System Extension. The extension would subscribe to `ES_EVENT_TYPE_AUTH_EXEC` and respond to authorization events for protected bundle identifiers. Apple entitlement approval, same-Team-ID signing, notarization or Mac App Store distribution, user approval, and Full Disk Access are required.

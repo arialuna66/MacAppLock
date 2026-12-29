@@ -2,7 +2,7 @@
 
 [中文说明](README.md) · English README
 
-A macOS App Lock learning project built with SwiftUI and Apple-native frameworks.
+A macOS App Lock learning project built with SwiftUI and Apple-native frameworks. The current build can run as a persistent menu bar utility without Xcode.
 
 Mac App Lock lets users select `.app` bundles to protect, set a password, and show an authentication window when a protected app is detected. It also includes a menu bar entry, Touch ID fallback, login-item support, unit tests, and a local packaging script that creates a Finder-launchable app.
 
@@ -15,6 +15,7 @@ Mac App Lock lets users select `.app` bundles to protect, set a password, and sh
 - Password authentication with Touch ID when available
 - Menu bar background entry for reopening settings
 - Launch at login support
+- Runs as a menu bar utility without a normal Dock application icon
 - Application launch, activation, and frontmost-app monitoring with event de-duplication
 - Configurable unlock duration: until termination, 5 minutes, or 15 minutes
 - Clear unlock state after screen lock, sleep, or session deactivation
@@ -77,6 +78,12 @@ MacAppLock/
 ├── REQUIREMENTS.md           # Product requirements and boundaries
 └── TASKS.md                  # Tracked implementation tasks
 ```
+
+## Can this become a built-in macOS program?
+
+The project can behave like a system utility. The packaged app uses `LSUIElement` and a menu bar entry, so it can stay in the menu bar without a normal Dock icon. Put `MacAppLock.app` in `/Applications` and enable launch at login for a system-tool-like experience.
+
+Blocking a protected process before it executes requires a separate Endpoint Security System Extension. That design needs a dedicated Xcode target, the `com.apple.developer.endpoint-security.client` entitlement, system-extension installation, Developer ID signing, notarization, and user approval. It remains a separately installed product rather than an Apple-built-in macOS component.
 
 ## Privacy and security boundaries
 

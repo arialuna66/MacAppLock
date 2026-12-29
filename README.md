@@ -2,7 +2,7 @@
 
 [English README](README.en.md) · 中文说明
 
-一个使用 SwiftUI 和 Apple 原生框架编写的 macOS App Lock 学习项目。
+一个使用 SwiftUI 和 Apple 原生框架编写的 macOS App Lock 学习项目。当前版本可以作为菜单栏常驻工具运行，不需要打开 Xcode。
 
 它允许用户选择需要保护的 `.app`，设置密码，并在检测到受保护应用启动时显示认证窗口。项目同时包含菜单栏后台入口、Touch ID 回退、登录启动开关、单元测试和无需 Xcode 的本地打包脚本。
 
@@ -15,6 +15,7 @@
 - 支持密码认证和 Touch ID（设备支持时）
 - 通过菜单栏常驻入口打开设置
 - 支持登录后自动启动
+- 可作为菜单栏后台工具运行，不在 Dock 中显示普通应用图标
 - 监听应用启动、激活和前台切换，并对重复事件去重
 - 支持“直到应用退出 / 5 分钟 / 15 分钟”的认证有效期
 - Mac 锁屏、睡眠或会话失活后自动清除解锁状态
@@ -77,6 +78,14 @@ MacAppLock/
 ├── REQUIREMENTS.md           # 产品需求和边界
 └── TASKS.md                  # 可追踪任务清单
 ```
+
+## “电脑内置程序”可行性
+
+当前项目可以做成“系统工具形态”，但不能由普通第三方 App 直接变成 Apple 内置功能。现在的打包配置已经使用 `LSUIElement` 和菜单栏入口，运行后可隐藏 Dock 图标并常驻菜单栏。把 `MacAppLock.app` 放进 `/Applications`，再打开“登录后自动启动”，它的使用体验会接近系统内置后台工具。
+
+如果目标是“在应用进程执行前由系统拒绝启动”，需要增加 Endpoint Security System Extension。该扩展需要单独的 Xcode target、`com.apple.developer.endpoint-security.client` entitlement、系统扩展安装权限、Developer ID 签名和公证。用户仍然需要在系统设置中批准相关权限，它不会成为 macOS 自带组件，也不能静默安装。
+
+因此建议分两层推进：保留当前 SwiftUI 主程序作为设置、密码和认证界面，再增加一个 Endpoint Security 扩展作为可选的强制执行层。没有 Apple entitlement 和签名时，扩展不能作为可发布功能交付。
 
 ## 隐私和安全边界
 

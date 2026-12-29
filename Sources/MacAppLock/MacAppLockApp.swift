@@ -7,6 +7,9 @@ struct MacAppLockApp: App {
     @StateObject private var runtime: AppRuntime
 
     init() {
+        // Run as a menu-bar utility. The app still presents normal settings and
+        // authentication windows when opened from the menu bar.
+        NSApplication.shared.setActivationPolicy(.accessory)
         _runtime = StateObject(wrappedValue: AppRuntime())
     }
 
@@ -31,6 +34,7 @@ struct MenuBarStatusView: View {
             Label("后台监听已启动", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
             Button("打开 Mac App Lock") {
+                NSApplication.shared.activate(ignoringOtherApps: true)
                 openWindow(id: "main")
             }
             Toggle("登录后自动启动", isOn: Binding(
@@ -162,6 +166,7 @@ struct ContentView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("受保护应用，\(app.path)")
+                .contextMenu { Button("移除保护") { if let index = protectedApps.firstIndex(where: { $0.path == app.path }) { removeApps(at: IndexSet(integer: index)) } } }
             }
             .onDelete(perform: removeApps)
         }
@@ -275,10 +280,10 @@ struct LockSettingsView: View {
                         Text(duration.title).tag(duration)
                     }
                 }
-                Toggle("锁屏或睡眠后重新验证", isOn: $lockAfterSystemSleep)
+                Toggle("锁屏或睡眠超过 5 分钟后重新验证", isOn: $lockAfterSystemSleep)
             }
 
-            Text("认证有效期只影响当前运行中的 App Lock；完全退出受保护应用后，下次启动仍会重新验证。")
+            Text("认证仍有效时，退出受保护应用后 5 分钟内可免密重入。开启上项时，锁屏或睡眠后 5 分钟内可免密返回。手动锁定或退出 App Lock 会清除免密状态。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

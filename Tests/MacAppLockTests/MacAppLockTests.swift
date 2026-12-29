@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import SwiftUI
 import Testing
 @testable import MacAppLock
 
@@ -322,4 +323,141 @@ private final class InMemorySecretStore: SecretStore {
     func delete() throws {
         savedData = nil
     }
+}
+
+@Test("Closing the authentication window cancels once")
+@MainActor
+func authenticationWindowCloseCancelsOnce() throws {
+    _ = NSApplication.shared
+    let controller = AuthenticationWindowController()
+    let service = PasswordService(secretStore: InMemorySecretStore())
+    var cancelCount = 0
+    controller.show(appPath: "/Applications/Notes.app", passwordService: service, onAuthenticated: {}, onCancel: { cancelCount += 1 })
+    let window = try #require(NSApp.windows.first { $0.delegate === controller })
+    window.performClose(nil)
+    #expect(cancelCount == 1)
+    controller.close()
+    #expect(cancelCount == 1)
+    controller.show(appPath: "/Applications/Notes.app", passwordService: service, onAuthenticated: {}, onCancel: { cancelCount += 1 })
+    controller.close()
+    #expect(cancelCount == 1)
+}
+
+@Test("Pending authentications are ordered and deduplicated")
+func pendingAuthenticationsAreOrderedAndDeduplicated() {
+    var queue = PendingAuthenticationQueue()
+    queue.enqueue("A", current: "A")
+    queue.enqueue("B", current: "A")
+    queue.enqueue("B", current: "A")
+    queue.enqueue("C", current: "A")
+    #expect(queue.dequeue() == "B")
+    queue.enqueue("B", current: "B")
+    #expect(queue.dequeue() == "C")
+    #expect(queue.dequeue() == nil)
+}
+
+@Test("Stale authentication callbacks are ignored")
+@MainActor
+func staleAuthenticationCallbacksAreIgnored() throws {
+    _ = NSApplication.shared
+    let controller = AuthenticationWindowController()
+    let service = PasswordService(secretStore: InMemorySecretStore())
+    var authenticated = 0
+    var cancelled = 0
+    controller.show(appPath: "/Applications/Notes.app", passwordService: service, onAuthenticated: { authenticated += 1 }, onCancel: { cancelled += 1 })
+    let oldWindow = try #require(NSApp.windows.first { $0.delegate === controller })
+    let oldView = try #require((oldWindow.contentViewController as? NSHostingController<AuthenticationPromptView>)?.rootView)
+    controller.close()
+    controller.show(appPath: "/Applications/Notes.app", passwordService: service, onAuthenticated: { authenticated += 1 }, onCancel: { cancelled += 1 })
+    oldView.onAuthenticated()
+    oldView.onCancel()
+    #expect(authenticated == 0)
+    #expect(cancelled == 0)
+    let newWindow = try #require(NSApp.windows.first { $0.delegate === controller && $0.isVisible })
+    let newView = try #require((newWindow.contentViewController as? NSHostingController<AuthenticationPromptView>)?.rootView)
+    newView.onAuthenticated()
+    #expect(authenticated == 1)
+    controller.close()
+    newView.onAuthenticated()
+    #expect(authenticated == 1)
+}
+@Test("退出后的短暂重入有期限且手动锁定立即生效")
+func reentryGraceAfterTermination() {
+    let path = "/Applications/Notes.app"
+    let monitor = FakeLaunchMonitor()
+    let decisions = LaunchDecisions()
+    let coordinator = AppProtectionCoordinator(
+        monitor: monitor,
+        store: FixedProtectedAppStore(apps: [ProtectedApp(path: path)]),
+        notificationCenter: NotificationCenter(),
+        reentryGraceDuration: 0.2,
+        onDecision: { path, decision in decisions.values.append((path, decision)) }
+    )
+    coordinator.start()
+    coordinator.allowNextLaunch(path: path)
+    coordinator.applicationDidTerminate(path: path)
+    monitor.emit(path: path)
+    #expect(decisions.values.last?.1 == .allowed)
+    coordinator.applicationDidTerminate(path: path)
+    Thread.sleep(forTimeInterval: 0.25)
+    monitor.emit(path: path)
+    #expect(decisions.values.last?.1 == .requiresAuthentication)
+    coordinator.allowNextLaunch(path: path)
+    coordinator.applicationDidTerminate(path: path)
+    coordinator.lockAll()
+    monitor.emit(path: path)
+    #expect(decisions.values.last?.1 == .requiresAuthentication)
+    coordinator.stop()
+}
+
+@Test("锁屏重入和重复通知不会延长宽限")
+func reentryGraceAfterSleep() {
+    let path = "/Applications/Notes.app"
+    let other = "/Applications/Calendar.app"
+    let monitor = FakeLaunchMonitor()
+    let center = NotificationCenter()
+    let decisions = LaunchDecisions()
+    let coordinator = AppProtectionCoordinator(
+        monitor: monitor,
+        store: FixedProtectedAppStore(apps: [ProtectedApp(path: path), ProtectedApp(path: other)]),
+        notificationCenter: center,
+        reentryGraceDuration: 0.2,
+        onDecision: { path, decision in decisions.values.append((path, decision)) }
+    )
+    coordinator.start()
+    coordinator.allowNextLaunch(path: path)
+    center.post(name: NSWorkspace.willSleepNotification, object: nil)
+    monitor.emit(path: path)
+    #expect(decisions.values.last?.1 == .allowed)
+    monitor.emit(path: other)
+    #expect(decisions.values.last?.1 == .requiresAuthentication)
+    center.post(name: NSWorkspace.willSleepNotification, object: nil)
+    Thread.sleep(forTimeInterval: 0.12)
+    center.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    Thread.sleep(forTimeInterval: 0.12)
+    monitor.emit(path: path)
+    #expect(decisions.values.last?.1 == .requiresAuthentication)
+    coordinator.stop()
+}
+
+@Test("已经过期的认证不能获得退出宽限")
+func expiredUnlockDoesNotGainGrace() {
+    let path = "/Applications/Notes.app"
+    let monitor = FakeLaunchMonitor()
+    let decisions = LaunchDecisions()
+    let coordinator = AppProtectionCoordinator(
+        monitor: monitor,
+        store: FixedProtectedAppStore(apps: [ProtectedApp(path: path)]),
+        notificationCenter: NotificationCenter(),
+        unlockDuration: 0.01,
+        reentryGraceDuration: 1,
+        onDecision: { path, decision in decisions.values.append((path, decision)) }
+    )
+    coordinator.start()
+    coordinator.allowNextLaunch(path: path)
+    Thread.sleep(forTimeInterval: 0.03)
+    coordinator.applicationDidTerminate(path: path)
+    monitor.emit(path: path)
+    #expect(decisions.values.last?.1 == .requiresAuthentication)
+    coordinator.stop()
 }

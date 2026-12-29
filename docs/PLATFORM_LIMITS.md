@@ -22,6 +22,14 @@
 
 Apple 的 Endpoint Security 框架支持监控进程执行事件，并允许客户端授权待处理事件。使用它需要 `com.apple.developer.endpoint-security.client` entitlement，以及通过 System Extensions 安装和管理系统扩展。这超出当前 SwiftUI MVP 的范围，应单独设计、签名和手动验收。
 
+## 是否可以变成电脑内置程序
+
+普通 App 不能注册成 Apple 的系统内置组件，也不能获得系统进程的默认信任。当前项目可以安装到 `/Applications`，通过 `SMAppService.mainApp` 作为登录项，并使用 `LSUIElement` 以菜单栏后台工具形态运行。这是“系统工具式安装”，不是 macOS 原生 App Lock。
+
+要实现更接近系统级的执行前拦截，架构需要变成“主 App + Endpoint Security System Extension”。主 App 负责配置受保护 Bundle ID、密码和 Touch ID，系统扩展订阅 `ES_EVENT_TYPE_AUTH_EXEC`，在执行事件仍处于授权阶段时返回允许或拒绝。扩展需要 Apple 授予 Endpoint Security entitlement，和主 App 使用同一个 Team ID 签名，并通过公证或 Mac App Store 分发。安装后用户还需要批准扩展和 Full Disk Access 权限。
+
+这条路线可以提供更强的进程执行控制，但仍然受系统扩展生命周期、用户授权、签名、公证和 Apple entitlement 审核约束。它不能在没有这些条件的情况下由当前 Swift Package 自动升级成“电脑内置程序”。
+
 ## 当前产品决定
 
 在 Endpoint Security 方案完成前，项目的可验收目标是：

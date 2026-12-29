@@ -2,8 +2,10 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AuthenticationWindowController {
+final class AuthenticationWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
+    private var onUserClose: (() -> Void)?
+    private var sessionID: UUID?
 
     func show(
         appPath: String,
@@ -12,16 +14,20 @@ final class AuthenticationWindowController {
         onCancel: @escaping () -> Void
     ) {
         close()
+        let sessionID = UUID()
+        self.sessionID = sessionID
+        onUserClose = onCancel
 
         let contentView = AuthenticationPromptView(
             appPath: appPath,
             passwordService: passwordService,
             biometricService: BiometricAuthenticationService(),
-            onAuthenticated: onAuthenticated,
-            onCancel: onCancel
+            onAuthenticated: { [weak self] in guard self?.sessionID == sessionID else { return }; onAuthenticated() },
+            onCancel: { [weak self] in guard self?.sessionID == sessionID else { return }; onCancel() }
         )
         let hostingController = NSHostingController(rootView: contentView)
         let window = NSWindow(contentViewController: hostingController)
+        window.delegate = self
         window.title = "需要解锁"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
@@ -32,8 +38,19 @@ final class AuthenticationWindowController {
     }
 
     func close() {
+        onUserClose = nil
+        sessionID = nil
         window?.orderOut(nil)
         window?.close()
         window = nil
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard notification.object as? NSWindow === window else { return }
+        window = nil
+        sessionID = nil
+        let handler = onUserClose
+        onUserClose = nil
+        handler?()
     }
 }
