@@ -30,7 +30,7 @@ Never put a GitHub token in a remote URL, shell history, README, or script. Use 
 
 Pushes and PRs to main and manual CI runs execute Swift tests on the host architecture. They build a universal app, check both arm64 and x86_64 slices, and verify the signature. New CI runs supersede older runs on the same branch or PR. The job timeout applies after a runner starts work.
 
-The default runner is `macos-15-intel`. If that queue is congested, set the repository variable `MACOS_RUNNER` to `macos-26` in **Settings → Secrets and variables → Actions → Variables** to switch to Apple silicon. Remove the variable to restore the default. Start a new check under **Actions → CI → Run workflow**. Test the desktop experience separately on each architecture.
+The default runner is `macos-15-intel` with Xcode 26.3. If that queue is congested, set the repository variable `MACOS_RUNNER` to `macos-26` in **Settings → Secrets and variables → Actions → Variables** to switch to Apple silicon. Remove the variable to restore the default. Start a new check under **Actions → CI → Run workflow**. Test the desktop experience separately on each architecture.
 
 ## Automatic app releases
 

@@ -51,7 +51,7 @@ git -c http.version=HTTP/1.1 push origin main
 
 CI 在推送到 main、向 main 提交 PR 或手动运行时执行。每次都在构建机本机架构运行 Swift 测试，再生成包含 arm64 和 x86_64 的通用应用并验证签名。同一分支或 PR 的新 CI 会取消旧 CI。超时限制只适用于已经开始运行的作业。
 
-默认使用 `macos-15-intel`。如果该队列持续拥堵，在 **Settings → Secrets and variables → Actions → Variables** 新建仓库变量 `MACOS_RUNNER`，值为 `macos-26`，改用 Apple 芯片构建机。删除变量即可恢复默认值。切换后从 **Actions → CI → Run workflow** 发起新的检查。两种架构均需单独做桌面验收。
+默认使用 `macos-15-intel` 和 Xcode 26.3。如果该队列持续拥堵，在 **Settings → Secrets and variables → Actions → Variables** 新建仓库变量 `MACOS_RUNNER`，值为 `macos-26`，改用 Apple 芯片构建机。删除变量即可恢复默认值。切换后从 **Actions → CI → Run workflow** 发起新的检查。两种架构均需单独做桌面验收。
 
 ## 自动发布安装包
 

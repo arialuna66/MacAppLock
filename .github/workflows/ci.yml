@@ -18,6 +18,9 @@ jobs:
   test:
     runs-on: ${{ vars.MACOS_RUNNER == 'macos-26' && 'macos-26' || 'macos-15-intel' }}
     timeout-minutes: 25
+    # The macOS 15 default Swift 6.1.2 compiler crashes during swift test.
+    env:
+      DEVELOPER_DIR: ${{ vars.MACOS_RUNNER == 'macos-26' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@v6
         with:
