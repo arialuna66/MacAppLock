@@ -34,7 +34,7 @@
 ## 快速开始
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/arialuna66/MacAppLock.git
 cd MacAppLock
 swift test
 swift build
@@ -55,6 +55,8 @@ open dist/MacAppLock.app
 
 打包脚本会构建 Release 版本、生成应用图标、写入 `Info.plist`，并进行本地 ad-hoc 签名。详细说明见 [独立运行指南](docs/RUN_WITHOUT_XCODE.md)。
 
+当前打包版本为 `0.2.1`。将 `dist/MacAppLock.app` 拖入“应用程序”后，可以直接从 Finder 启动，不需要保持 Xcode 打开。应用以菜单栏后台工具运行，默认不显示 Dock 图标。
+
 ## 第一次使用
 
 1. 启动 `MacAppLock.app`。
@@ -62,6 +64,8 @@ open dist/MacAppLock.app
 3. 设置密码；支持 Touch ID 的 Mac 可以使用指纹认证。
 4. 如需后台运行，保持菜单栏图标存在；如需开机运行，打开“登录后自动启动”。
 5. 第一次打开受保护应用时完成认证。
+
+如果主窗口没有自动出现，点击菜单栏中的锁图标，再选择“打开 Mac App Lock”。首次打开本地 ad-hoc 签名版本时，macOS 可能要求在 Finder 中右键选择“打开”。
 
 如果 macOS 提示辅助功能权限，请在“系统设置 → 隐私与安全性 → 辅助功能”中授权 MacAppLock。该权限不能把普通 App 变成系统级拦截器。
 
@@ -104,6 +108,8 @@ codesign --verify --deep --strict dist/MacAppLock.app
 ```
 
 手动验收清单见 [MANUAL_TEST_PLAN.md](docs/MANUAL_TEST_PLAN.md)。
+
+当前版本已在本机完成 `swift test`、`swift build -c release`、应用打包和 `codesign --verify --deep --strict` 验证。
 
 ## 文档
 

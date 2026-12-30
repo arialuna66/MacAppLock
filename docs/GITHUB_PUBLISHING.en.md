@@ -2,6 +2,8 @@
 
 ## Current repository setup
 
+The current remote repository is [github.com/arialuna66/MacAppLock](https://github.com/arialuna66/MacAppLock), with `main` as the default branch.
+
 The repository includes:
 
 - `main` as the default branch
@@ -19,7 +21,7 @@ Build products, Keychain data, credentials, and local signing material are exclu
 ```bash
 git add .
 git commit -m "Describe the change"
-git push
+git -c http.version=HTTP/1.1 push origin main
 ```
 
 Never put a GitHub token in a remote URL, shell history, README, or script. Use the browser login flow, a credential helper, or an SSH key.

@@ -4,6 +4,8 @@
 
 ## 当前状态
 
+当前远程仓库是 [github.com/arialuna66/MacAppLock](https://github.com/arialuna66/MacAppLock)，默认分支为 `main`。
+
 项目已经具备：
 
 - `main` 分支
@@ -16,9 +18,9 @@
 
 本地仓库不会提交 `.build/`、`dist/`、Keychain 数据、密码、令牌或签名材料。
 
-## 首次发布
+## 新仓库发布
 
-首次发布需要 GitHub 账号授权，并确定仓库名称和公开性。推荐仓库名：`MacAppLock`。
+如果要把项目复制到另一个 GitHub 仓库，需要先完成 GitHub 账号授权，并确定仓库名称和公开性。
 
 授权完成后，在项目根目录执行：
 
@@ -29,6 +31,14 @@ git push -u origin main
 ```
 
 不要把 GitHub token 写进命令、脚本、README 或远程 URL。优先使用 GitHub 官方登录流程、系统凭据管理器或已连接的 GitHub 集成。
+
+当前仓库的日常更新流程是：
+
+```bash
+git add .
+git commit -m "Describe the change"
+git -c http.version=HTTP/1.1 push origin main
+```
 
 ## 发布后检查
 

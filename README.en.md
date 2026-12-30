@@ -34,7 +34,7 @@ Mac App Lock lets users select `.app` bundles to protect, set a password, and sh
 ## Quick start
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/arialuna66/MacAppLock.git
 cd MacAppLock
 swift test
 swift build
@@ -55,6 +55,8 @@ open dist/MacAppLock.app
 
 The script builds a Release binary, creates the app icon, writes `Info.plist`, and applies a local ad-hoc signature. See [Run without Xcode](docs/RUN_WITHOUT_XCODE.en.md).
 
+The current packaged version is `0.2.1`. Drag `dist/MacAppLock.app` into `/Applications` and launch it from Finder without keeping Xcode open. It runs as a menu bar utility and does not show a normal Dock icon.
+
 ## First use
 
 1. Launch `MacAppLock.app`.
@@ -62,6 +64,8 @@ The script builds a Release binary, creates the app icon, writes `Info.plist`, a
 3. Set a password; Macs with Touch ID can use biometric authentication.
 4. Keep the menu bar item running for background monitoring. Enable “Launch at login” if needed.
 5. Open a protected app and complete authentication.
+
+If the main window does not appear automatically, click the lock icon in the menu bar and choose “Open Mac App Lock.” macOS may require right-clicking the locally ad-hoc signed app and choosing “Open” the first time.
 
 If macOS asks for Accessibility permission, allow Mac App Lock in **System Settings → Privacy & Security → Accessibility**. This permission does not turn a normal app into a system-level process blocker.
 
@@ -102,6 +106,8 @@ codesign --verify --deep --strict dist/MacAppLock.app
 ```
 
 See the [manual test plan](docs/MANUAL_TEST_PLAN.en.md) before distributing a build.
+
+The current build has been verified locally with `swift test`, `swift build -c release`, app packaging, and `codesign --verify --deep --strict`.
 
 ## Documentation
 

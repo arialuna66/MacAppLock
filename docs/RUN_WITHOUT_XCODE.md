@@ -40,6 +40,8 @@ open dist/MacAppLock.app
 
 也可以在 Finder 中将 `dist/MacAppLock.app` 拖到“应用程序”目录，然后从那里启动。这样应用路径固定，系统登录项和钥匙串配置也更稳定。
 
+当前仓库地址是 [github.com/arialuna66/MacAppLock](https://github.com/arialuna66/MacAppLock)。从 GitHub 下载源码后，先运行打包脚本，再把生成的 App 拖入“应用程序”。首次打开本地 ad-hoc 签名版本时，如果 macOS 显示开发者无法验证，请在 Finder 中右键应用并选择“打开”。
+
 ## 当前限制
 
 当前打包脚本解决的是独立运行和登录后启动。`AppProtectionCoordinator` 已在 `MacAppLockApp` 启动时开始监听，但系统级拦截仍受 `docs/PLATFORM_LIMITS.md` 中记录的 macOS 能力边界限制。
