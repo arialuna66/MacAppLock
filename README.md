@@ -11,26 +11,11 @@ Mac App Lock 是一款在 Mac 后台运行的应用锁。你可以选择要保�
 
 ## 安装和运行
 
-**已有 `MacAppLock.app`**
+[下载 Mac App Lock v0.3.0（ZIP）](https://github.com/arialuna66/MacAppLock/releases/download/v0.3.0/MacAppLock-macOS.zip) · 适用于 Apple 芯片 Mac，macOS 13 及以上，无需安装 Xcode。
 
-先退出旧版。把新版移到“应用程序”文件夹，双击打开。请从固定位置运行后再设置登录启动。打包版不会出现在 Dock，默认在菜单栏显示锁图标。
+解压后，将 `MacAppLock.app` 拖入“应用程序”并双击打开。点击菜单栏的锁图标即可打开管理窗口。
 
-**从源码构建**
-
-项目使用 Swift 6 工具链，无第三方包依赖。在安装了相应开发工具的 Mac 上运行以下命令。
-
-```bash
-git clone https://github.com/arialuna66/MacAppLock.git
-cd MacAppLock
-./Scripts/package_app.sh
-open dist
-```
-
-将生成的 `MacAppLock.app` 拖到“应用程序”文件夹即可独立使用。脚本使用本地临时签名，应用未经 Apple 公证。详见[独立运行指南](docs/RUN_WITHOUT_XCODE.md)。
-
-**在 Xcode 中调试**
-
-用支持 Swift 6 的 Xcode 打开根目录的 [Package.swift](Package.swift)，选择 `MacAppLock` 和 `My Mac`，按 ⌘R。测试登录启动时，请使用打包后的应用。
+此版本未经 Apple 公证，首次打开时 macOS 可能显示安全提示。Intel Mac 请参阅[源码构建指南](docs/RUN_WITHOUT_XCODE.md)。
 
 ## 保护第一个应用
 
@@ -76,6 +61,8 @@ open dist
 - 列表和偏好设置保存在本机，独立密码的哈希保存在钥匙串中。项目没有遥测、云同步或远程密码找回功能。
 
 ## 开发与验证
+
+[从源码构建](docs/RUN_WITHOUT_XCODE.md)需要兼容 Swift 6 的工具链和 macOS SDK。使用 Xcode 调试时，打开 [Package.swift](Package.swift)，选择 `MacAppLock` 和 `My Mac`，按 ⌘R。测试登录启动时请使用打包后的应用。
 
 [源码](Sources/MacAppLock) 中的 `AppRuntime` 管理保护状态和认证请求，`AppProtectionCoordinator` 处理解锁时限，`WorkspaceApplicationLaunchMonitor` 监听应用事件。[测试](Tests/MacAppLockTests) 覆盖规则保存、验证取消、过期回调、启动等待、暂停保护和旧版设置迁移等行为。
 

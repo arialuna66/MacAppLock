@@ -181,3 +181,7 @@
   - 范围：本地 Swift 测试在 arm64 上运行。保留 v0.3.0 的原始标签和下载文件。
   - 云端验证：Intel 队列成功分配构建机，但默认 Xcode 16.4 的 Swift 6.1.2 编译器在运行 `swift test` 时崩溃。改用该镜像预装的 Xcode 26.3。
   - Xcode 26.3 复现同一问题，IRGen 日志定位到 `GeneralSettingsView` 的 `LoginMode` 回调。使用显式闭包调用原来的 `changeLogin`，保留验证流程。
+
+- [x] T035 简化首次安装说明，区分运行成品与从源码构建的要求。
+  - 验证：2026-12-30，在独立 Command Line Tools 的 Swift 6.4.2 下，默认 macOS 27.2 SDK 缺少 SwiftUIMacros。仅对打包命令指定 `SDKROOT` 为本机 26.5 SDK，`./Scripts/package_app.sh` 构建和签名验证通过。
+  - 结果：中英文 README 优先显示下载入口和架构限制，源码构建与 Xcode 调试说明独立列出。

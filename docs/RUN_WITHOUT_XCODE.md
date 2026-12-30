@@ -2,23 +2,30 @@
 
 [English version](RUN_WITHOUT_XCODE.en.md)
 
-Xcode 只参与开发和编译。打包完成后，`MacAppLock.app` 可以从 Finder、Spotlight 或“应用程序”目录启动。
+直接运行打包好的 `MacAppLock.app` 无需安装 Xcode 或 Swift。要从源码构建，请准备 Swift 6 工具链和兼容的 macOS SDK。
 
-## 创建应用包
-
-在项目根目录运行：
+## 从源码构建
 
 ```bash
+git clone https://github.com/arialuna66/MacAppLock.git
+cd MacAppLock
+./Scripts/package_app.sh
+open dist
+```
+
+默认生成适用于本机架构的 `dist/MacAppLock.app`。要同时包含 Apple 芯片和 Intel 版本，可用 `./Scripts/package_app.sh --universal`。脚本会生成图标、签名并验证应用包。
+
+### 只安装命令行工具
+
+可使用 Apple 的[独立命令行工具](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools/)。不同版本的 SDK 所含组件可能不同。本机使用 Swift 6.4.2 和默认 macOS 27.2 SDK 构建时缺少 `SwiftUIMacros`。如果你遇到同样的问题，且已安装以下 26.5 SDK，可在项目目录中运行这条已验证的命令。它只影响这次构建。
+
+```bash
+DEVELOPER_DIR=/Library/Developer/CommandLineTools \
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk \
 ./Scripts/package_app.sh
 ```
 
-脚本会执行 Release 编译，把可执行文件放入标准 `.app` 目录，并进行本地 ad-hoc 签名。输出位置是：
-
-```text
-dist/MacAppLock.app
-```
-
-打包脚本还会把 `Resources/AppIcon.svg` 转换成 `AppIcon.icns`，因此 Finder 和“应用程序”目录会显示锁图标。
+没有该 SDK 时，可以使用包含 SwiftUI 插件的完整 Xcode 工具链，仍然可以在终端打包。
 
 ## 启动应用
 
@@ -33,8 +40,6 @@ open dist/MacAppLock.app
 ## 登录启动
 
 在“通用设置”中选择“不自动启动”“登录后自动保护”或“验证后开始保护”。确认模式下，每次启动应用锁都要验证，取消后暂不保护。若系统要求批准，请按页面提示前往系统设置。首次试用可先保护“计算器”，避免其他应用被关闭而丢失未保存的内容。
-
-当前仓库地址是 [github.com/arialuna66/MacAppLock](https://github.com/arialuna66/MacAppLock)。从 GitHub 下载源码后，先运行打包脚本，再把生成的 App 拖入“应用程序”。首次打开本地 ad-hoc 签名版本时，如果 macOS 显示开发者无法验证，请在 Finder 中右键应用并选择“打开”。
 
 ## 当前限制
 

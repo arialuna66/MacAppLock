@@ -11,26 +11,11 @@ Mac App Lock runs in the background and asks for Touch ID or a password when you
 
 ## Install and run
 
-**If you have `MacAppLock.app`**
+[Download Mac App Lock v0.3.0 (ZIP)](https://github.com/arialuna66/MacAppLock/releases/download/v0.3.0/MacAppLock-macOS.zip) for Apple silicon Macs running macOS 13 or later. No Xcode installation is required.
 
-Quit older copies. Move the app into Applications and open it from there before configuring login. The packaged app stays out of the Dock and shows a menu bar lock by default.
+Unzip the archive, drag `MacAppLock.app` into Applications, and double-click it. Use the menu bar lock icon to open the management window.
 
-**Build from source**
-
-Use a Mac with the Swift 6 toolchain. The package has no third-party dependencies.
-
-```bash
-git clone https://github.com/arialuna66/MacAppLock.git
-cd MacAppLock
-./Scripts/package_app.sh
-open dist
-```
-
-Drag the generated `MacAppLock.app` into Applications. The build uses a local ad-hoc signature and has no Apple notarization. See [Run without Xcode](docs/RUN_WITHOUT_XCODE.en.md).
-
-**Debug in Xcode**
-
-Open [Package.swift](Package.swift) in an Xcode version with Swift 6 support. Select the `MacAppLock` scheme and `My Mac`, then press ⌘R. Use the packaged app to test login items.
+This build is not notarized by Apple. macOS may display a warning on first launch. On Intel Macs, [build from source](docs/RUN_WITHOUT_XCODE.en.md).
 
 ## Protect your first app
 
@@ -76,6 +61,8 @@ Changing the login mode requires authentication. Follow any prompt to approve th
 - The app list and preferences stay local. Keychain stores the App Lock password hash. The project has no telemetry, cloud sync, or remote password recovery.
 
 ## Development and verification
+
+[Building from source](docs/RUN_WITHOUT_XCODE.en.md) requires a Swift 6 toolchain and a compatible macOS SDK. To debug in Xcode, open [Package.swift](Package.swift), select `MacAppLock` and `My Mac`, then press ⌘R. Use the packaged app to test login items.
 
 In the [source tree](Sources/MacAppLock), `AppRuntime` handles protection state and authentication requests, `AppProtectionCoordinator` tracks unlocks, and `WorkspaceApplicationLaunchMonitor` observes app activity. The [tests](Tests/MacAppLockTests) cover persistence, cancellation, stale callbacks, startup confirmation, pausing, and migration of older preferences.
 
