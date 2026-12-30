@@ -45,13 +45,19 @@ git -c http.version=HTTP/1.1 push origin main
 1. 打开仓库主页，确认 README、许可证和默认分支正确。
 2. 查看 Actions，确认 macOS 测试工作流通过。
 3. 在仓库 Settings → Collaborators 中检查访问权限。
-4. 如果要发布可下载 App，另行配置 Apple Developer 签名、公证和 Release 流程；当前脚本只做本地 ad-hoc 签名。
+4. 自动打包使用临时签名。发布前说明应用尚未经过 Apple 公证。
+
+## 构建机与排队
+
+CI 在推送到 main、向 main 提交 PR 或手动运行时执行。每次都在构建机本机架构运行 Swift 测试，再生成包含 arm64 和 x86_64 的通用应用并验证签名。同一分支或 PR 的新 CI 会取消旧 CI。超时限制只适用于已经开始运行的作业。
+
+默认使用 `macos-15-intel`。如果该队列持续拥堵，在 **Settings → Secrets and variables → Actions → Variables** 新建仓库变量 `MACOS_RUNNER`，值为 `macos-26`，改用 Apple 芯片构建机。删除变量即可恢复默认值。切换后从 **Actions → CI → Run workflow** 发起新的检查。两种架构均需单独做桌面验收。
 
 ## 自动发布安装包
 
-推送符合 `v*.*.*` 格式的标签后，`.github/workflows/release.yml` 会在 macOS runner 上运行打包脚本，生成 `MacAppLock-macOS.zip`，并使用 GitHub Actions 权限创建 Release。
+1. 先在本机运行 `./Scripts/package_app.sh --universal` 并检查版本号。
+2. 确认 main 通过 CI 后，为新版本推送形如 `v1.2.3` 的标签。标签数字必须与 `Resources/MacAppLock-Info.plist` 中的 `CFBundleShortVersionString` 一致。
+3. 工作流在 Linux 上先查重，已有 Release 时跳过 macOS 作业。新版本通过测试、架构、签名和 ZIP 检查后，上传前再次查重。查询失败会中止发布，已上传文件不会被覆盖。
+4. 如果新标签的构建机排队失败，可切换变量后在对应的发布任务中选择 **Re-run all jobs**。重跑旧标签使用该标签原有的工作流。不要重推或移动已发布的标签。
 
-```bash
-git tag -a v0.2.1 -m "Mac App Lock v0.2.1"
-git push origin v0.2.1
-```
+上述调整只影响包含新版工作流的提交。已发布的 v0.3.0 安装包仍仅含 arm64。

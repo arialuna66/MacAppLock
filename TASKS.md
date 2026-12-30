@@ -174,3 +174,8 @@
 - [x] T033 对照 0.3.0 实现整理中英文 README、使用指南与验证记录，准备同步 GitHub 主分支。
   - 验证：2026-12-30，`swift test --disable-sandbox` 通过 31 项测试，`swift build -c release`、`plutil -lint`、已安装应用的 `codesign --verify --deep --strict` 与 `git diff --check` 均通过。
   - 结果：中英文 README 和 docs 的 40 个相对链接均有效，已标明手动验收范围。
+
+- [x] T034 优化 GitHub Actions 构建机选择、通用包验证和重复发布检查。
+  - 交付：默认 Intel 构建机，可切换 Apple 芯片队列。CI 和标签发布均测试、打包并验证双架构，发布前查重并校验版本。
+  - 验证：2026-12-30，`swift test --disable-sandbox` 31 项通过，`./Scripts/package_app.sh --universal`、`lipo -archs`、`codesign --verify --deep --strict`、`unzip -tq` 通过。模拟已有版本、新版本、查询失败和标签不匹配，结果符合预期。
+  - 范围：本地 Swift 测试在 arm64 上运行。保留 v0.3.0 的原始标签和下载文件。

@@ -26,27 +26,17 @@ git -c http.version=HTTP/1.1 push origin main
 
 Never put a GitHub token in a remote URL, shell history, README, or script. Use the browser login flow, a credential helper, or an SSH key.
 
-## Release a downloadable app
+## Runner selection and queues
 
-```bash
-./Scripts/package_app.sh
-ditto -c -k --sequesterRsrc --keepParent dist/MacAppLock.app dist/MacAppLock-macOS.zip
-```
+Pushes and PRs to main and manual CI runs execute Swift tests on the host architecture. They build a universal app, check both arm64 and x86_64 slices, and verify the signature. New CI runs supersede older runs on the same branch or PR. The job timeout applies after a runner starts work.
 
-Create a GitHub Release with a version tag such as `v0.2.0` and upload the zip file. The current app uses a local ad-hoc signature; Developer ID signing and notarization are still required for a polished public distribution.
-
-## After publishing
-
-1. Confirm both README languages render correctly.
-2. Confirm the Actions workflow passes on macOS.
-3. Check repository access and collaborator permissions.
-4. Review the platform limitations before describing the app as a security product.
+The default runner is `macos-15-intel`. If that queue is congested, set the repository variable `MACOS_RUNNER` to `macos-26` in **Settings → Secrets and variables → Actions → Variables** to switch to Apple silicon. Remove the variable to restore the default. Start a new check under **Actions → CI → Run workflow**. Test the desktop experience separately on each architecture.
 
 ## Automatic app releases
 
-When you push a tag matching `v*.*.*`, `.github/workflows/release.yml` builds the app on a macOS runner, creates `MacAppLock-macOS.zip`, and creates a GitHub Release using the workflow token.
+1. Run `./Scripts/package_app.sh --universal` locally. The build uses an ad-hoc signature and has no Apple notarization.
+2. Once CI passes, push a new version tag in the form `v1.2.3`. The numeric part must match `CFBundleShortVersionString` in `Resources/MacAppLock-Info.plist`.
+3. A Linux job checks for an existing release before requesting a Mac. The Mac tests, builds and checks architectures, signature and archive integrity. It checks for duplicates again before uploading `MacAppLock-macOS.zip`. Failed lookups stop publication. Existing assets stay intact.
+4. If the release job cannot acquire a runner, switch the variable and use **Re-run all jobs** on that release run. Older tags use their original workflow. Leave published tags in place.
 
-```bash
-git tag -a v0.2.1 -m "Mac App Lock v0.2.1"
-git push origin v0.2.1
-```
+These changes apply only to commits containing the new workflow. The published v0.3.0 archive remains arm64-only.

@@ -6,32 +6,76 @@ on:
       - "v*.*.*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: macos-15
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Build and package app
-        run: ./Scripts/package_app.sh
-
-      - name: Create downloadable archive
+      - name: Check version and skip existing releases
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          ditto -c -k --sequesterRsrc --keepParent \
-            dist/MacAppLock.app \
-            dist/MacAppLock-macOS.zip
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
+            echo "Release already exists. Keeping its assets."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Create GitHub Release and upload archive
+  release:
+    needs: preflight
+    if: needs.preflight.outputs.publish == 'true'
+    runs-on: ${{ vars.MACOS_RUNNER == 'macos-26' && 'macos-26' || 'macos-15-intel' }}
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Show build environment
+        run: |
+          uname -m
+          xcodebuild -version
+          swift --version
+
+      - name: Run Swift tests
+        run: swift test
+
+      - name: Build and verify the universal app
+        run: ./Scripts/package_app.sh --universal
+
+      - name: Check app version and archive
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw dist/MacAppLock.app/Contents/Info.plist)
+          test "v$version" = "$GITHUB_REF_NAME"
+          ditto -c -k --sequesterRsrc --keepParent dist/MacAppLock.app dist/MacAppLock-macOS.zip
+          unzip -tq dist/MacAppLock-macOS.zip
+
+      - name: Publish without overwriting existing assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            dist/MacAppLock-macOS.zip \
-            --verify-tag \
-            --title "Mac App Lock ${GITHUB_REF_NAME}" \
-            --generate-notes
+          set -euo pipefail
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
+            echo "Release created during the build. Keeping its assets."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/MacAppLock-macOS.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Mac App Lock $GITHUB_REF_NAME" --generate-notes
