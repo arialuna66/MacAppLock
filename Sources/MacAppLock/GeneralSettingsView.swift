@@ -31,7 +31,11 @@ struct GeneralSettingsView: View {
                 Button("退出 Mac App Lock…") { runtime.requestQuit() }
             }
             Section("登录启动") {
-                Picker("登录 Mac 时", selection: Binding(get: { runtime.loginMode }, set: runtime.changeLogin)) {
+                // Avoid a Swift 6.2 Intel IRGen crash when passing the actor-isolated method directly.
+                Picker("登录 Mac 时", selection: Binding<LoginMode>(
+                    get: { runtime.loginMode },
+                    set: { mode in runtime.changeLogin(mode) }
+                )) {
                     ForEach(LoginMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 if runtime.loginMode == .confirm {

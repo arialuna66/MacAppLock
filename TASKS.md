@@ -180,3 +180,4 @@
   - 验证：2026-12-30，`swift test --disable-sandbox` 31 项通过，`./Scripts/package_app.sh --universal`、`lipo -archs`、`codesign --verify --deep --strict`、`unzip -tq` 通过。模拟已有版本、新版本、查询失败和标签不匹配，结果符合预期。
   - 范围：本地 Swift 测试在 arm64 上运行。保留 v0.3.0 的原始标签和下载文件。
   - 云端验证：Intel 队列成功分配构建机，但默认 Xcode 16.4 的 Swift 6.1.2 编译器在运行 `swift test` 时崩溃。改用该镜像预装的 Xcode 26.3。
+  - Xcode 26.3 复现同一问题，IRGen 日志定位到 `GeneralSettingsView` 的 `LoginMode` 回调。使用显式闭包调用原来的 `changeLogin`，保留验证流程。
