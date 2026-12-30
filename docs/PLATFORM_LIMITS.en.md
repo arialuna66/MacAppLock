@@ -2,7 +2,9 @@
 
 ## What the current implementation can do
 
-The project uses `NSWorkspace` launch and activation notifications plus a frontmost-app poller. The resulting path is evaluated by `AppProtectionCoordinator`, which can require authentication for protected applications. The coordinator also clears temporary unlock state after termination, screen sleep, or session deactivation.
+The project uses `NSWorkspace` launch and activation notifications plus a frontmost-app poller. The resulting path is evaluated by `AppProtectionCoordinator`, which can require authentication for protected applications. The runtime attempts to quit the protected app, including a forced quit if the initial request fails, then reopens it after authentication. Unsaved changes can be lost.
+
+Quitting a still-unlocked app starts a five-minute reentry period. Sleep and session changes can also start that period if enabled. Pausing or quitting Mac App Lock stops monitoring and clears temporary unlocks.
 
 ## What it cannot guarantee
 
@@ -10,7 +12,7 @@ The project uses `NSWorkspace` launch and activation notifications plus a frontm
 
 ## Accessibility permission
 
-Accessibility permission can improve desktop observation and UI interaction, but it is not a system-level process-execution boundary. The app presents a first-run guide for **System Settings → Privacy & Security → Accessibility**.
+The first-run guide checks Accessibility status. You can defer it. The current monitor uses workspace events and polling without controlling other apps through Accessibility.
 
 ## Future system-level enforcement
 

@@ -47,7 +47,7 @@ final class WorkspaceApplicationLaunchMonitor: ApplicationLaunchMonitoring, @unc
             $0.bundleURL?.standardizedFileURL.path
         })
         lastFrontmostPath = workspace.frontmostApplication?.bundleURL?.standardizedFileURL.path
-        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
+        let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
         timer.setEventHandler { [weak self] in
             self?.pollRunningApplications(handler: handler)

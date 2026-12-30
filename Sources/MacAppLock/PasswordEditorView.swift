@@ -10,6 +10,7 @@ struct PasswordEditorView: View {
     @State private var newPassword = ""
     @State private var confirmation = ""
     @State private var errorMessage: String?
+    @State private var saving = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -38,12 +39,19 @@ struct PasswordEditorView: View {
                 }
                 .accessibilityLabel("取消密码设置")
                 Button("保存") {
-                    savePassword()
+                    guard !saving else { return }
+                    saving = true
+                    Task { @MainActor in
+                        await savePassword()
+                        saving = false
+                    }
                 }
                 .keyboardShortcut(.defaultAction)
                 .accessibilityLabel("保存密码")
             }
         }
+        .disabled(saving)
+        .interactiveDismissDisabled(saving)
         .padding(24)
         .frame(width: 380, height: hasExistingPassword ? 270 : 230)
         .onAppear(perform: loadPasswordState)
@@ -57,7 +65,8 @@ struct PasswordEditorView: View {
         }
     }
 
-    private func savePassword() {
+    @MainActor
+    private func savePassword() async {
         guard !newPassword.isEmpty else {
             errorMessage = "请输入新密码。"
             return
@@ -68,15 +77,15 @@ struct PasswordEditorView: View {
         }
 
         do {
-            if hasExistingPassword {
-                let currentPasswordIsCorrect = try service.verify(currentPassword)
-                guard currentPasswordIsCorrect else {
-                    errorMessage = "当前密码不正确。"
-                    return
-                }
+            let success = try await service.changePassword(to: newPassword, current: currentPassword) {
+                await BiometricAuthenticationService().authenticate(
+                    reason: "首次设置 App Lock 密码", useSystemPassword: true
+                )
             }
-
-            try service.setPassword(newPassword)
+            guard success else {
+                errorMessage = hasExistingPassword ? "当前密码不正确。" : "未完成 Mac 身份验证，密码未保存。"
+                return
+            }
             onSaved()
             dismiss()
         } catch {

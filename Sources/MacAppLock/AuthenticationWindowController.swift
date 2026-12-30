@@ -7,8 +7,14 @@ final class AuthenticationWindowController: NSObject, NSWindowDelegate {
     private var onUserClose: (() -> Void)?
     private var sessionID: UUID?
 
+    func bringForward() {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
     func show(
         appPath: String,
+        action: String = "解锁",
         passwordService: PasswordService,
         onAuthenticated: @escaping () -> Void,
         onCancel: @escaping () -> Void
@@ -20,6 +26,7 @@ final class AuthenticationWindowController: NSObject, NSWindowDelegate {
 
         let contentView = AuthenticationPromptView(
             appPath: appPath,
+            action: action,
             passwordService: passwordService,
             biometricService: BiometricAuthenticationService(),
             onAuthenticated: { [weak self] in guard self?.sessionID == sessionID else { return }; onAuthenticated() },
@@ -28,7 +35,7 @@ final class AuthenticationWindowController: NSObject, NSWindowDelegate {
         let hostingController = NSHostingController(rootView: contentView)
         let window = NSWindow(contentViewController: hostingController)
         window.delegate = self
-        window.title = "需要解锁"
+        window.title = action
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.center()

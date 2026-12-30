@@ -4,9 +4,9 @@
 
 ## 当前实现能做什么
 
-项目使用 `NSWorkspace.didLaunchApplicationNotification` 监听应用启动，并将应用路径交给 `AppProtectionCoordinator` 判断是否需要认证。该通知包含对应的 `NSRunningApplication`。Apple 文档说明，这个通知表示应用已经启动，而且后台应用或带有 `LSUIElement` 的应用不会发送这条通知。
+应用锁通过 `NSWorkspace.shared.notificationCenter` 接收启动和激活通知，同时轮询运行中的应用和前台应用。协调器按路径和 Bundle ID 匹配规则。对需要认证的应用，运行时会先尝试退出，常规退出请求失败时会尝试强制退出，验证成功后再打开。未保存的内容可能丢失。
 
-项目必须使用 `NSWorkspace.shared.notificationCenter` 注册通知。普通的 `NotificationCenter.default` 不能替代它。
+在认证仍有效时退出应用会开始 5 分钟免密重入期。若开启睡眠相关选项，睡眠或会话切换也会开始这段宽限期。暂停或退出应用锁后，监控停止，临时授权清除。
 
 ## 当前实现不能做什么
 
@@ -14,7 +14,7 @@
 
 ## 辅助功能权限
 
-`SystemAccessibilityPermissionChecker` 使用 `AXIsProcessTrusted()` 检查当前进程是否获得辅助功能权限。用户需要在“系统设置 → 隐私与安全性 → 辅助功能”中授权。
+`SystemAccessibilityPermissionChecker` 使用 `AXIsProcessTrusted()` 检查当前进程是否获得辅助功能权限。首次引导可以跳过。当前监控和认证流程没有使用辅助功能接口控制其他应用。
 
 辅助功能权限可以让程序操作其他应用的可访问界面。它不等于系统级进程执行拦截权限，也不应被当作可靠的安全边界。
 

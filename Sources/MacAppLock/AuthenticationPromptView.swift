@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AuthenticationPromptView: View {
     let appPath: String
+    let action: String
     let passwordService: PasswordService
     let biometricService: BiometricAuthenticationService
     let onAuthenticated: () -> Void
@@ -15,12 +16,13 @@ struct AuthenticationPromptView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("需要解锁", systemImage: "lock.fill")
+            Label(action, systemImage: "lock.fill")
                 .font(.title2)
                 .accessibilityAddTraits(.isHeader)
             Text(appName)
                 .font(.headline)
-            Text("使用 Touch ID，或输入 App Lock 密码继续。")
+            Text(appPath.hasPrefix("/") ? appPath : "请验证身份以继续。")
+                .lineLimit(2).truncationMode(.middle)
                 .foregroundStyle(.secondary)
 
             if let message {
@@ -29,39 +31,51 @@ struct AuthenticationPromptView: View {
                     .font(.callout)
             }
 
-            SecureField("App Lock 密码", text: $password)
-                .textFieldStyle(.roundedBorder)
+            if action == "移除保护" {
+                Text("验证后将从保护列表中移除该应用，应用本身和文件都会保留。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            if hasPassword {
+                SecureField("App Lock 密码", text: $password)
+                    .textFieldStyle(.roundedBorder)
+            }
 
             HStack {
                 Button("取消") {
                     onCancel()
                 }
-                .accessibilityLabel("取消解锁")
+                .keyboardShortcut(.cancelAction)
 
                 Spacer()
 
-                if biometricService.canUseBiometrics() {
+                if !hasPassword || biometricService.canUseBiometrics() {
                     Button {
                         authenticateWithTouchID()
                     } label: {
-                        Label("使用 Touch ID", systemImage: "touchid")
+                        Label(hasPassword ? "使用 Touch ID" : "使用 Mac 身份验证", systemImage: "touchid")
                     }
                     .disabled(isAuthenticating)
                 }
 
-                Button("解锁") {
-                    verifyPassword()
+                if hasPassword {
+                    Button(action, action: verifyPassword)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(retrySecondsRemaining > 0 || isAuthenticating)
                 }
-                .keyboardShortcut(.defaultAction)
-                .disabled(retrySecondsRemaining > 0)
             }
         }
         .padding(24)
-        .frame(width: 420, height: 250)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var hasPassword: Bool {
+        (try? passwordService.hasPassword()) ?? true
     }
 
     private var appName: String {
-        URL(fileURLWithPath: appPath).deletingPathExtension().lastPathComponent
+        guard appPath.hasPrefix("/") else { return appPath }
+        return URL(fileURLWithPath: appPath).deletingPathExtension().lastPathComponent
     }
 
     private func authenticateWithTouchID() {
@@ -71,12 +85,12 @@ struct AuthenticationPromptView: View {
 
         isAuthenticating = true
         Task { @MainActor in
-            let success = await biometricService.authenticate()
+            let success = await biometricService.authenticate(reason: action + " · " + appName, useSystemPassword: !hasPassword)
             isAuthenticating = false
             if success {
                 onAuthenticated()
             } else {
-                message = "Touch ID 未完成，请输入 App Lock 密码。"
+                message = hasPassword ? "Touch ID 未完成，请输入 App Lock 密码。" : "验证未完成，请重试。"
             }
         }
     }

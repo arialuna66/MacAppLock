@@ -1,308 +1,118 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import AppKit
+import Carbon
 
 @main
 struct MacAppLockApp: App {
-    @StateObject private var runtime: AppRuntime
-
-    init() {
-        // Run as a menu-bar utility. The app still presents normal settings and
-        // authentication windows when opened from the menu bar.
-        NSApplication.shared.setActivationPolicy(.accessory)
-        _runtime = StateObject(wrappedValue: AppRuntime())
-    }
+    @NSApplicationDelegateAdaptor(UtilityDelegate.self) private var delegate
 
     var body: some Scene {
-        WindowGroup("Mac App Lock", id: "main") {
-            ContentView()
-                .environmentObject(runtime)
-        }
-        MenuBarExtra("Mac App Lock", systemImage: "lock.shield") {
-            MenuBarStatusView()
-                .environmentObject(runtime)
-        }
+        Settings { EmptyView() }
     }
 }
 
-struct MenuBarStatusView: View {
-    @Environment(\.openWindow) private var openWindow
-    @EnvironmentObject private var runtime: AppRuntime
+@MainActor
+final class UtilityDelegate: NSObject, NSApplicationDelegate {
+    private let runtime = AppRuntime()
+    private var window: NSWindow?
+    private var statusItem: NSStatusItem?
+    private var shortcuts: [EventHotKeyRef] = []
+    private var handler: EventHandlerRef?
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("后台监听已启动", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-            Button("打开 Mac App Lock") {
-                NSApplication.shared.activate(ignoringOtherApps: true)
-                openWindow(id: "main")
-            }
-            Toggle("登录后自动启动", isOn: Binding(
-                get: { runtime.launchAtLogin },
-                set: { runtime.setLaunchAtLogin($0) }
-            ))
-            if let launchAtLoginMessage = runtime.launchAtLoginMessage {
-                Text(launchAtLoginMessage)
-                    .foregroundStyle(.red)
-                    .font(.caption)
-            }
-            Button("退出 Mac App Lock") {
-                NSApplication.shared.terminate(nil)
-            }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        registerShortcuts()
+        runtime.showManagementWindow = { [weak self] in self?.showWindow() }
+        runtime.refreshMenu = { [weak self] in self?.updateMenu() }
+        if runtime.loginMode == .off || runtime.shortcutWarning != nil {
+            showWindow()
         }
-        .padding(12)
+        runtime.start()
+        updateMenu()
     }
-}
 
-struct ContentView: View {
-    @EnvironmentObject private var runtime: AppRuntime
-    private let store = UserDefaultsProtectedAppStore()
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow()
+        return false
+    }
 
-    @State private var protectedApps: [ProtectedApp] = []
-    @State private var hasPassword = false
-    @State private var isShowingFileImporter = false
-    @State private var isShowingPasswordEditor = false
-    @State private var isShowingSettings = false
-    @State private var isShowingPermissionGuide = false
-    @AppStorage("MacAppLock.permissionGuideShown") private var permissionGuideShown = false
-    @State private var errorMessage: String?
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    var body: some View {
-        NavigationStack {
-            Group {
-                if protectedApps.isEmpty {
-                    emptyState
-                } else {
-                    protectedAppList
-                }
-            }
-            .navigationTitle("Mac App Lock")
-            .toolbar {
-                ToolbarItem {
-                    Button {
-                        isShowingFileImporter = true
-                    } label: {
-                        Label("添加应用", systemImage: "plus")
-                    }
-                    .accessibilityLabel("添加受保护应用")
-                    .accessibilityHint("选择一个 .app 文件加入保护列表")
-                }
-                ToolbarItem {
-                    Button {
-                        isShowingPasswordEditor = true
-                    } label: {
-                        Label(
-                            hasPassword ? "修改密码" : "设置密码",
-                            systemImage: hasPassword ? "key.fill" : "key"
-                        )
-                    }
-                    .accessibilityLabel(hasPassword ? "修改密码" : "设置密码")
-                }
-                ToolbarItem {
-                    Button {
-                        isShowingSettings = true
-                    } label: {
-                        Label("锁定设置", systemImage: "gearshape")
-                    }
-                    .accessibilityLabel("锁定设置")
-                }
-            }
+    @objc private func showWindow() {
+        if window == nil {
+            let controller = NSHostingController(rootView: ContentView().environmentObject(runtime))
+            let panel = NSWindow(contentViewController: controller)
+            panel.title = "Mac App Lock"
+            panel.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            panel.isReleasedWhenClosed = false
+            panel.setContentSize(NSSize(width: 650, height: 500))
+            panel.center()
+            window = panel
         }
-        .frame(minWidth: 480, minHeight: 320)
-        .onAppear(perform: loadState)
-        .sheet(isPresented: $isShowingPasswordEditor) {
-            PasswordEditorView(service: runtime.passwordService) {
-                loadPasswordState()
-            }
-        }
-        .sheet(isPresented: $isShowingSettings) {
-            LockSettingsView(settings: runtime.settings) { newSettings in
-                runtime.updateSettings(newSettings)
-            }
-        }
-        .sheet(isPresented: $isShowingPermissionGuide, onDismiss: {
-            permissionGuideShown = true
-        }) {
-            PermissionGuideView()
-        }
-        .fileImporter(
-            isPresented: $isShowingFileImporter,
-            allowedContentTypes: [.application],
-            allowsMultipleSelection: false,
-            onCompletion: handleFileImport
-        )
-        .alert("无法更新应用列表", isPresented: errorAlertIsPresented) {
-            Button("确定", role: .cancel) {
-                errorMessage = nil
-            }
-        } message: {
-            Text(errorMessage ?? "未知错误")
+        runtime.refreshLogin()
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func toggleWindow() {
+        if let window, window.isVisible, !window.isMiniaturized {
+            window.orderOut(nil)
+        } else {
+            showWindow()
         }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "lock.shield")
-                .font(.system(size: 48))
-            Text("还没有受保护的应用")
-                .font(.title3)
-            Text("点击右上角的添加按钮，选择需要保护的 .app 文件。")
-                .foregroundStyle(.secondary)
-        }
-        .padding(40)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("受保护应用列表为空")
-    }
+    @objc private func toggleProtection() { runtime.toggleProtection() }
+    @objc private func quit() { runtime.requestQuit() }
 
-    private var protectedAppList: some View {
-        List {
-            ForEach(protectedApps) { app in
-                Label {
-                    Text(app.path)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                } icon: {
-                    Image(systemName: "app.dashed")
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("受保护应用，\(app.path)")
-                .contextMenu { Button("移除保护") { if let index = protectedApps.firstIndex(where: { $0.path == app.path }) { removeApps(at: IndexSet(integer: index)) } } }
-            }
-            .onDelete(perform: removeApps)
-        }
-    }
-
-    private var errorAlertIsPresented: Binding<Bool> {
-        Binding(
-            get: { errorMessage != nil },
-            set: { isPresented in
-                if !isPresented {
-                    errorMessage = nil
-                }
-            }
-        )
-    }
-
-    private func loadApps() {
-        do {
-            protectedApps = try ProtectedAppList(store: store).apps
-        } catch {
-            errorMessage = errorDescription(for: error)
-        }
-    }
-
-    private func loadState() {
-        loadApps()
-        loadPasswordState()
-        if !permissionGuideShown,
-           SystemAccessibilityPermissionChecker().status() == .missing {
-            isShowingPermissionGuide = true
-        }
-    }
-
-    private func loadPasswordState() {
-        do {
-            hasPassword = try runtime.passwordService.hasPassword()
-        } catch {
-            errorMessage = errorDescription(for: error)
-        }
-    }
-
-    private func handleFileImport(_ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result, let url = urls.first else {
-            if case .failure(let error) = result {
-                if !isUserCancellation(error) {
-                    errorMessage = errorDescription(for: error)
-                }
-            }
+    private func updateMenu() {
+        guard runtime.settings.showMenuIcon || runtime.shortcutWarning != nil else {
+            if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+            statusItem = nil
             return
         }
-
-        do {
-            let list = try ProtectedAppList(store: store)
-            _ = try list.add(path: url.path)
-            protectedApps = list.apps
-        } catch {
-            errorMessage = errorDescription(for: error)
-        }
+        let item = statusItem ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = item
+        let active = runtime.state == .active
+        item.button?.image = NSImage(systemSymbolName: active ? "lock.shield" : "pause.circle",
+                                     accessibilityDescription: runtime.state.rawValue)
+        let menu = NSMenu()
+        menu.addItem(withTitle: runtime.state.rawValue, action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: "打开 Mac App Lock", action: #selector(showWindow), keyEquivalent: "")
+        menu.addItem(withTitle: active ? "暂停保护…" : "开启保护", action: #selector(toggleProtection), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "退出 Mac App Lock…", action: #selector(quit), keyEquivalent: "")
+        for entry in menu.items where entry.action != nil { entry.target = self }
+        item.menu = menu
     }
 
-    private func removeApps(at offsets: IndexSet) {
-        do {
-            let list = try ProtectedAppList(store: store)
-            for index in offsets {
-                guard protectedApps.indices.contains(index) else {
-                    continue
-                }
-                _ = try list.remove(path: protectedApps[index].path)
+    private func registerShortcuts() {
+        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let result = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            guard let context, let event else { return OSStatus(eventNotHandledErr) }
+            var key = EventHotKeyID()
+            let status = GetEventParameter(event, EventParamName(kEventParamDirectObject),
+                EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
+            guard status == noErr, key.signature == 0x4D414C4B else { return OSStatus(eventNotHandledErr) }
+            let delegate = Unmanaged<UtilityDelegate>.fromOpaque(context).takeUnretainedValue()
+            let id = key.id
+            MainActor.assumeIsolated {
+                if id == 1 { delegate.toggleWindow() }
+                if id == 2 { delegate.toggleProtection() }
             }
-            protectedApps = list.apps
-        } catch {
-            errorMessage = errorDescription(for: error)
-        }
-    }
-
-    private func errorDescription(for error: Error) -> String {
-        if let localizedError = error as? LocalizedError,
-           let description = localizedError.errorDescription {
-            return description
-        }
-        return "操作失败，请稍后重试。"
-    }
-
-    private func isUserCancellation(_ error: Error) -> Bool {
-        (error as? CocoaError)?.code == .userCancelled
-    }
-}
-
-struct LockSettingsView: View {
-    let onSave: (AppLockSettings) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var unlockDuration: UnlockDuration
-    @State private var lockAfterSystemSleep: Bool
-
-    init(settings: AppLockSettings, onSave: @escaping (AppLockSettings) -> Void) {
-        self.onSave = onSave
-        _unlockDuration = State(initialValue: settings.unlockDuration)
-        _lockAfterSystemSleep = State(initialValue: settings.lockAfterSystemSleep)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("锁定设置")
-                .font(.title2)
-                .accessibilityAddTraits(.isHeader)
-
-            Form {
-                Picker("认证有效期", selection: $unlockDuration) {
-                    ForEach(UnlockDuration.allCases) { duration in
-                        Text(duration.title).tag(duration)
-                    }
-                }
-                Toggle("锁屏或睡眠超过 5 分钟后重新验证", isOn: $lockAfterSystemSleep)
-            }
-
-            Text("认证仍有效时，退出受保护应用后 5 分钟内可免密重入。开启上项时，锁屏或睡眠后 5 分钟内可免密返回。手动锁定或退出 App Lock 会清除免密状态。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            HStack {
-                Spacer()
-                Button("取消") {
-                    dismiss()
-                }
-                Button("保存") {
-                    onSave(AppLockSettings(
-                        unlockDuration: unlockDuration,
-                        lockAfterSystemSleep: lockAfterSystemSleep
-                    ))
-                    dismiss()
-                }
-                .keyboardShortcut(.defaultAction)
+            return noErr
+        }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
+        if result == noErr {
+            for (index, code) in [kVK_ANSI_L, kVK_ANSI_P].enumerated() {
+                var ref: EventHotKeyRef?
+                let id = EventHotKeyID(signature: 0x4D414C4B, id: UInt32(index + 1))
+                let status = RegisterEventHotKey(UInt32(code), UInt32(controlKey | optionKey | cmdKey),
+                                                 id, GetApplicationEventTarget(), 0, &ref)
+                if status == noErr, let ref { shortcuts.append(ref) }
             }
         }
-        .padding(24)
-        .frame(width: 500, height: 260)
+        if shortcuts.count != 2 {
+            runtime.shortcutWarning = "部分快捷键无法注册，已保留菜单栏入口。请检查快捷键冲突。"
+        }
     }
 }

@@ -88,6 +88,17 @@ struct PasswordService {
         try secretStore.read() != nil
     }
 
+    @MainActor
+    func changePassword(to password: String, current: String, confirmOwner: () async -> Bool) async throws -> Bool {
+        if try hasPassword() {
+            guard try verify(current) else { return false }
+        } else {
+            guard await confirmOwner(), try !hasPassword() else { return false }
+        }
+        try setPassword(password)
+        return true
+    }
+
     func setPassword(_ password: String) throws {
         guard !password.isEmpty else {
             throw PasswordError.emptyPassword

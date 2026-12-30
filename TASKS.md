@@ -165,3 +165,12 @@
   - 交付：隐藏 Dock 图标的后台运行模式、系统工具形态说明、Endpoint Security System Extension 架构评估
   - 验证：检查 `LSUIElement`、菜单栏入口、登录启动 API 和平台限制文档
   - 结果：已完成。当前版本可作为 `/Applications` 中的菜单栏后台工具运行，系统级执行前拦截仍需 Apple entitlement、签名、公证和用户授权
+
+- [x] T032 增加受验证的保护管理、全局快捷键与通用设置
+  - 交付：选中后移除保护并验证身份、首次设置密码验证、全局窗口与保护快捷键、可隐藏菜单栏图标、列表外观和三种登录启动模式。
+  - 验证：2026-12-30，`swift test --disable-sandbox` 通过 31 项测试。默认 Release 构建在沙盒内运行 dsymutil 时受限，改用 `swift build --disable-sandbox -c release -debug-info-format none` 成功。沿用原图标打包 0.3.0，`plutil -lint` 和 `codesign --verify --deep --strict` 均通过。
+  - 结果：本地构建完成。真实 Touch ID、全局快捷键和注销登录场景仍待桌面验收，见 `docs/MANUAL_TEST_PLAN.md`。
+
+- [x] T033 对照 0.3.0 实现整理中英文 README、使用指南与验证记录，准备同步 GitHub 主分支。
+  - 验证：2026-12-30，`swift test --disable-sandbox` 通过 31 项测试，`swift build -c release`、`plutil -lint`、已安装应用的 `codesign --verify --deep --strict` 与 `git diff --check` 均通过。
+  - 结果：中英文 README 和 docs 的 40 个相对链接均有效，已标明手动验收范围。

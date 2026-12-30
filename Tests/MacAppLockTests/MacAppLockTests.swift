@@ -461,3 +461,95 @@ func expiredUnlockDoesNotGainGrace() {
     #expect(decisions.values.last?.1 == .requiresAuthentication)
     coordinator.stop()
 }
+
+@Test("旧版设置保留锁定策略，新增设置可保存和恢复")
+func appearanceMigration() throws {
+    let old = Data(#"{"unlockDuration":"fiveMinutes","lockAfterSystemSleep":false}"#.utf8)
+    var settings = try JSONDecoder().decode(AppLockSettings.self, from: old)
+    #expect(settings.unlockDuration == .fiveMinutes)
+    #expect(!settings.lockAfterSystemSleep)
+    #expect(settings.showMenuIcon && !settings.confirmStart)
+    settings.listStyle = .path
+    settings.fontSize = 19
+    settings.showMenuIcon = false
+    settings.confirmStart = true
+    let encoded = try JSONEncoder().encode(settings)
+    #expect(try JSONDecoder().decode(AppLockSettings.self, from: encoded) == settings)
+}
+
+@MainActor
+private func currentPrompt(_ controller: AuthenticationWindowController) throws -> AuthenticationPromptView {
+    let window = try #require(NSApp.windows.first { $0.delegate === controller && $0.isVisible })
+    return try #require((window.contentViewController as? NSHostingController<AuthenticationPromptView>)?.rootView)
+}
+
+@Test("移除只能在验证成功后生效，取消、过期回调和重复点击不能改变目标")
+@MainActor
+func removalRequiresFreshVerification() throws {
+    _ = NSApplication.shared
+    let suite = "Removal-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = UserDefaultsProtectedAppStore(defaults: defaults)
+    let first = ProtectedApp(path: "/Applications/A.app")
+    let second = ProtectedApp(path: "/Applications/B.app")
+    try store.save([first, second])
+    let controller = AuthenticationWindowController()
+    let runtime = AppRuntime(store: store, passwordService: PasswordService(secretStore: InMemorySecretStore()),
+                             controller: controller)
+    runtime.requestRemoval(first)
+    let old = try currentPrompt(controller)
+    #expect(old.action == "移除保护")
+    old.onCancel()
+    runtime.requestRemoval(second)
+    runtime.requestRemoval(first)
+    old.onAuthenticated()
+    #expect(try store.load() == [first, second])
+    let prompt = try currentPrompt(controller)
+    #expect(prompt.appPath == second.path)
+    prompt.onAuthenticated()
+    #expect(try store.load() == [first])
+    #expect(runtime.apps == [first])
+}
+
+@Test("等待启动时取消仍保持等待，暂停也需要验证")
+@MainActor
+func startupAndPauseRequireVerification() throws {
+    _ = NSApplication.shared
+    let controller = AuthenticationWindowController()
+    let runtime = AppRuntime(store: FixedProtectedAppStore(apps: []),
+                             passwordService: PasswordService(secretStore: InMemorySecretStore()),
+                             controller: controller)
+    var reopened = false
+    runtime.showManagementWindow = { reopened = true }
+    runtime.start(mode: .confirm)
+    try currentPrompt(controller).onCancel()
+    #expect(runtime.state == .waiting)
+    #expect(reopened)
+    runtime.toggleProtection()
+    try currentPrompt(controller).onAuthenticated()
+    #expect(runtime.state == .active)
+    runtime.toggleProtection()
+    try currentPrompt(controller).onCancel()
+    #expect(runtime.state == .active)
+    runtime.toggleProtection()
+    try currentPrompt(controller).onAuthenticated()
+    #expect(runtime.state == .paused)
+    runtime.toggleProtection()
+    #expect(runtime.state == .active)
+}
+
+@Test("首次创建密码必须经 Mac 验证，已有密码不能用首次设置流程覆盖")
+@MainActor
+func passwordSetupRequiresOwner() async throws {
+    let service = PasswordService(secretStore: InMemorySecretStore())
+    let value = UUID().uuidString
+    let denied = try await service.changePassword(to: value, current: "") { false }
+    #expect(!denied)
+    #expect(try !service.hasPassword())
+    let allowed = try await service.changePassword(to: value, current: "") { true }
+    #expect(allowed)
+    let changed = try await service.changePassword(to: UUID().uuidString, current: "") { true }
+    #expect(!changed)
+    #expect(try service.verify(value))
+}

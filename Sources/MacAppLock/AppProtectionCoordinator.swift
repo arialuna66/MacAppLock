@@ -98,6 +98,14 @@ final class AppProtectionCoordinator: @unchecked Sendable {
         }
     }
 
+    func lock(path: String) {
+        let key = normalizedPath(path)
+        unlockedPathsLock.lock()
+        unlockedPaths.removeValue(forKey: key)
+        reentryDeadlines.removeValue(forKey: key)
+        unlockedPathsLock.unlock()
+    }
+
     func lockAll() {
         unlockedPathsLock.lock()
         unlockedPaths.removeAll()

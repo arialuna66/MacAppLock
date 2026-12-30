@@ -30,9 +30,27 @@ enum UnlockDuration: String, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+enum ListStyle: String, Codable, CaseIterable {
+    case iconAndName = "图标和名称"
+    case icon = "仅图标"
+    case name = "仅名称"
+    case path = "完整路径"
+}
+
+enum LoginMode: String, CaseIterable {
+    case off = "不自动启动"
+    case automatic = "登录后自动保护"
+    case confirm = "验证后开始保护"
+}
+
 struct AppLockSettings: Codable, Equatable, Sendable {
     var unlockDuration: UnlockDuration
     var lockAfterSystemSleep: Bool
+
+    var fontSize = 14
+    var listStyle = ListStyle.iconAndName
+    var showMenuIcon = true
+    var confirmStart = false
 
     static let `default` = AppLockSettings(
         unlockDuration: .untilTermination,
@@ -49,6 +67,10 @@ struct AppLockSettings: Codable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        fontSize = try container.decodeIfPresent(Int.self, forKey: .fontSize) ?? 14
+        listStyle = try container.decodeIfPresent(ListStyle.self, forKey: .listStyle) ?? .iconAndName
+        showMenuIcon = try container.decodeIfPresent(Bool.self, forKey: .showMenuIcon) ?? true
+        confirmStart = try container.decodeIfPresent(Bool.self, forKey: .confirmStart) ?? false
         unlockDuration = try container.decodeIfPresent(UnlockDuration.self, forKey: .unlockDuration) ?? .untilTermination
         lockAfterSystemSleep = try container.decodeIfPresent(Bool.self, forKey: .lockAfterSystemSleep) ?? true
     }
